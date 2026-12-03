@@ -1,6 +1,7 @@
 import json
+import os
 from functools import lru_cache
-from typing import List, Union
+from typing import List, Tuple, Union
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -115,6 +116,30 @@ class Settings(BaseSettings):
         )
 
 
-@lru_cache
-def get_settings() -> Settings:
+@lru_cache(maxsize=32)
+def _get_cached_settings(
+    cwd: str,
+    env_snapshot: Tuple[Tuple[str, str], ...],
+) -> Settings:
+    # KAN-14: incluir entorno y cwd en la clave de cache para que mutaciones
+    # temporales (p. ej. monkeypatch en pruebas) no contaminen llamadas futuras.
     return Settings()
+
+
+def _build_env_snapshot() -> Tuple[Tuple[str, str], ...]:
+    # Excluir PYTEST_CURRENT_TEST para reutilizar la cache entre pruebas con el mismo entorno.
+    return tuple(
+        sorted(
+            (key, value)
+            for key, value in os.environ.items()
+            if key != "PYTEST_CURRENT_TEST"
+        )
+    )
+
+
+def get_settings() -> Settings:
+    return _get_cached_settings(os.getcwd(), _build_env_snapshot())
+
+
+get_settings.cache_clear = _get_cached_settings.cache_clear  # type: ignore[attr-defined]
+get_settings.cache_info = _get_cached_settings.cache_info  # type: ignore[attr-defined]
