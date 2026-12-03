@@ -11,7 +11,7 @@
 
 ## 1. Dictamen
 
-**APROBADO CONDICIONADO A ACEPTACIÓN DE `NO VERIFICADO` (Igual ✅ / Mejor ✅).**
+**APROBADO.** El caso `NO VERIFICADO` (corrida global completa de 253 ítems reportada por DEV, verificada por muestreo en el veredicto) fue aceptado por el usuario humano (2026-12-03). Igual ✅ / Mejor ✅.
 
 - **Igual (comportamiento observable conservado):** `20 passed` antes (`77.70s`) → `20 passed` después (`3.14s`) en `tests/test_config.py`, `tests/test_health.py`, `tests/test_logging.py` y `tests/test_kan14_settings_caracterizacion.py`.
 - **Mejor (mejora medible verificada):**
