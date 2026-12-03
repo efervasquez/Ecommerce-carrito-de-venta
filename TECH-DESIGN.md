@@ -19,7 +19,7 @@ y `AGENTS.md`.
   TanStack Query (estado de servidor) + Zustand (estado de cliente). Habla con el backend solo por REST `/api/v1`.
 - **backend/** — FastAPI (Python 3.12) monolito modular por capas
   (`Handler/Route -> Controller -> Service -> Repository`), módulos: auth, catálogo, carrito,
-  pedidos, OCR, despacho, reclamos, stock. Alojado en IIS 10 bajo `HttpPlatformHandler` atendiendo tráfico HTTP.
+  pedidos, OCR, despacho, reclamos, inventario, reportes. Alojado en IIS 10 bajo `HttpPlatformHandler` atendiendo tráfico HTTP.
 - **workers/** — consumidores async/await de RabbitMQ ejecutados como **Servicio de Windows supervisado 24/7 (vía NSSM)**
   en el mismo repositorio (`python -m src.workers.main`, ADR 0001, ADR 0007), desacoplados del ciclo de vida HTTP de IIS.
 - **infra/** — RabbitMQ (bus de eventos con colas separadas `email.critico` vs `email.auth`, DLQ y QoS prefetch, ADR 0007),
@@ -60,6 +60,7 @@ y `AGENTS.md`.
 | [ADR-0017](adrs/0017-tokens-seguridad.md) | Tokens de seguridad (activación + recuperación con cooldown) | Aceptado |
 | [ADR-0018](adrs/0018-transporte-smtp.md) | Transporte de correo (Brevo 300 mails/día + colas separadas) | Aceptado |
 | [ADR-0019](adrs/0019-seguridad-perimetral-iis.md) | Seguridad perimetral en IIS 10 (CSP Stripe + URL Rewrite contextual) | Aceptado |
+| [ADR-0020](adrs/0020-reporteria-backoffice.md) | Reportería del Backoffice (read-model materializado en MySQL) | Aceptado |
 
 ## Modelo de datos
 
@@ -127,6 +128,9 @@ Entidades principales (ver ADR 0003):
 
 ### Contingencia de stock manual
 - [ ] El backoffice permite alta y edición total de producto (todos los campos del PRD) y actualización directa de existencias.
+
+### Reportería del Backoffice
+- [ ] El panel `/backoffice/reportes` y los endpoints `/api/v1/backoffice/reportes/{ventas,pedidos-balance,inventario-critico}` exponen totales de ventas por rango de fechas, balance de pedidos por estado e inventario crítico con control RBAC (`ADR-0020`).
 
 ## Puntos Abiertos resueltos (PRD v1.6 / v1.7 / v1.8)
 
