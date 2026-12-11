@@ -31,6 +31,7 @@
 * **Qué NO debe tocar:** No modificar estructuras de carpetas raíz ni alterar configuraciones globales de red local, firewall del servidor o empaquetado sin aprobación cruzada entre el Agente Arquitecto (Aq) y el Product Manager (PM).
 * **El PRD.md se ubica en la raiz del proyecto.**
 
+
 ### 3. Tech Stack
 
 * **Runtime:** Python 3.12+ (Backend) / Node.js 20+ (Frontend).
@@ -117,3 +118,27 @@
 | **TESTER** | `backend/tests/**`, `frontend/tests/**`, `frontend/src/**/*.test.tsx`, `frontend/src/**/*.spec.ts` |
 | **DEV** | `backend/src/**`, `backend/alembic/**`, `backend/alembic.ini`, `backend/pyproject.toml`, `backend/poetry.lock`, `backend/requirements.txt`, `backend/web.config`, `backend/.env.example`, `frontend/src/**` (excluyendo tests), `frontend/package.json`, `frontend/pnpm-lock.yaml`, `frontend/vite.config.*`, `frontend/tsconfig.*`, `frontend/index.html`, `frontend/public/**`, `infra/**` |
 | **Solo LEAD / humano** | `AGENTS.md`, `CLAUDE.md`, `.agents/**`, `.claude/**`, `SPRINT0.md`, `contratos/**`, `docs/**`, `HUs/**`, `adrs/**`, `TECH-DESIGN.md` |
+
+## Regla de estados
+
+Flujo oficial de estados para Historias de Usuario (`KAN` — `Ecommerce_DMC`) y su correspondencia con la evidencia verificable del repositorio. **Regla explícita:** un Pull Request en borrador (`isDraft: true`) **no cuenta como `En curso`** ni habilita `En revisión`.
+
+| Estado | Criterio de entrada | Evidencia del repo que lo prueba | Quién lo mueve (agente propone / persona aprueba) |
+|---|---|---|---|
+| **Por hacer** | HU definida y priorizada sin puntos abiertos en la HU; aún no tiene contrato aprobado en gate humano ni trabajo activo de construcción en rama. Un PR en borrador (`isDraft: true`) sin contrato aprobado ni entregas no la saca de aquí. | `HUs/HU-XX-*.md` presente; ausencia de rama `feat/hu-XX-*` con commits de construcción (`[TESTER]`/`[DEV]`) o `contratos/CONTRATO-HU-XX.md` aún sin aprobación humana. | **Propone:** Agente (`PM` / `LEAD`) al registrar la HU.<br>**Aprueba:** Product Owner (`Edgar Vasquez`). |
+| **En curso** | Contrato `contratos/CONTRATO-HU-XX.md` aprobado explícitamente en gate humano, rama de trabajo creada y construcción activa por `TESTER` y/o `DEV` (o retorno desde `En revisión` por arbitraje). Un PR en borrador (`isDraft: true`) por sí solo no cuenta como `En curso`. | `contratos/CONTRATO-HU-XX.md` con estado `Aprobado` + rama `feat/hu-XX-*` con commits activos (`[LEAD]`, `[TESTER]`, `[DEV]`) y/o informes parciales en `informes/DEV-HU-XX.md` o `informes/TESTER-HU-XX.md` sin veredicto final ni PR listo. | **Propone:** Agente (`LEAD`) al abrir la rama tras el gate o al devolver un rojo de arbitraje.<br>**Aprueba:** Humano (`Tech Lead` / responsable del proyecto). |
+| **Bloqueado** | Impedimento que detiene el avance: hueco de spec o decisión abierta escalada al humano, 3.ª vuelta de arbitraje sin acuerdo, caída/fallo de infraestructura bloqueante (MySQL, RabbitMQ, Stripe) o dependencia pendiente de otra HU. | Pregunta abierta / escalación registrada en `contratos/CONTRATO-HU-XX.md`, `informes/VEREDICTO-HU-XX.md`, `informes/DEV-HU-XX.md` o `informes/TESTER-HU-XX.md` con detalle del bloqueo (o comentario en el PR). | **Propone:** Agente (`LEAD`, `DEV` o `TESTER`) al detectar el bloqueo (y al proponer reanudar).<br>**Aprueba:** Humano (`Product Owner` si es alcance/spec; `Tech Lead` / `Admin` si es infra o dependencia técnica). |
+| **En revisión** | Entregas completas de `TESTER` y `DEV`, veredicto del `LEAD` emitido en verde (o `NO VERIFICADO` aceptados por el humano), cobertura ≥ 85% en seguridad/usuarios/pagos (§7), SAST sin hallazgos bloqueantes (§10), y PR abierto listo para revisión (`state: OPEN`, `isDraft: false`) contra `main` con matriz de trazabilidad. | `informes/TESTER-HU-XX.md` + `informes/DEV-HU-XX.md` + `informes/VEREDICTO-HU-XX.md` (`APROBADO`) + PR en GitHub con `state: OPEN` y `isDraft: false` hacia `main` (`gh pr list`). | **Propone:** Agente (`LEAD`) tras emitir el veredicto verde y abrir el PR listo.<br>**Aprueba:** Revisor humano + firma de QA y Arquitecto (`Aq`) según §10. |
+| **Completado** | DoD completa: PR aprobado (tests automatizados + SAST + firmas de QA, Arquitecto `Aq` y humano), **mergeado a `main`**, y documentación/memoria actualizada (`[LEAD]`). | PR en GitHub en estado `MERGED` contra `main` (`gh pr list --state merged`), `informes/VEREDICTO-HU-XX.md` aprobado y commit de cierre documental `[LEAD]`. | **Propone:** Agente (`LEAD`) al verificar el merge en `main` y el cierre documental.<br>**Aprueba:** Humano (`Product Owner` / `Release Owner`). |
+
+### Mapeo temporal en Jira (`KAN`)
+
+Mientras una persona no actualice el flujo y columnas en la interfaz de Jira (`KAN board`: agregar `Bloqueado`, renombrar/ajustar `En progreso` → `En curso` con categoría `indeterminate`, mover `Por hacer` a columna 1 con categoría `new`, y pasar `Completado` a categoría `done`):
+
+| Estado de la Regla | Estado en Jira `KAN` | Regla operativa temporal |
+|---|---|---|
+| `Por hacer` | `Por hacer` | Usar solo para HUs sin contrato aprobado ni rama activa (aunque Jira lo tenga hoy en categoría `done`). |
+| `En curso` | `En progreso` | Equivalente directo de `En curso`; un PR en borrador (`isDraft: true`) no habilita mover aquí. |
+| `Bloqueado` | `En progreso` *(o `En revisión` si ocurrió en PR)* | Agregar etiqueta `bloqueado` + bandera (*Flag*) + comentario con causa, evidencia y responsable de desbloqueo. |
+| `En revisión` | `En revisión` | Requiere `VEREDICTO` aprobado + PR `OPEN` con `isDraft: false`. |
+| `Completado` | `Completado` | Requiere PR `MERGED` en `main` + cierre documental `[LEAD]`. |
