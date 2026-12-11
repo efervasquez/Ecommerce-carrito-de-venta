@@ -61,6 +61,25 @@ class Settings(BaseSettings):
         default=3, alias="CHECKOUT_RATE_LIMIT_PER_MINUTE"
     )
 
+    # Pasarela de pagos Stripe Sandbox (ADR-0013). Sin secretos reales en el codigo.
+    stripe_secret_key: str = Field(default="", alias="STRIPE_SECRET_KEY")
+    stripe_publishable_key: str = Field(default="", alias="STRIPE_PUBLISHABLE_KEY")
+    stripe_webhook_secret: str = Field(default="", alias="STRIPE_WEBHOOK_SECRET")
+    stripe_api_url: str = Field(
+        default="https://api.stripe.com/v1", alias="STRIPE_API_URL"
+    )
+    checkout_prorroga_seconds: int = Field(
+        default=600, alias="CHECKOUT_PRORROGA_SECONDS"
+    )
+    pedido_secuencia_base: int = Field(default=10000, alias="PEDIDO_SECUENCIA_BASE")
+
+    # OCR de recetas (ADR-0008, ADR-0015)
+    ocr_test_mode: bool = Field(default=False, alias="OCR_TEST_MODE")
+    ocr_worker_enabled: bool = Field(default=True, alias="OCR_WORKER_ENABLED")
+    ocr_poll_interval_ms: int = Field(default=1500, alias="OCR_POLL_INTERVAL_MS")
+    ocr_confidence_threshold: float = Field(default=65.0, alias="OCR_CONFIDENCE_THRESHOLD")
+    tesseract_cmd: str = Field(default="", alias="TESSERACT_CMD")
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
