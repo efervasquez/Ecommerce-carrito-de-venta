@@ -10,6 +10,21 @@ jobs:
   backend:
     name: Backend (Pytest + SAST + pip-audit)
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password
+          MYSQL_DATABASE: test_botica
+          MYSQL_USER: test_user
+          MYSQL_PASSWORD: test_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u test_user -ptest_password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
     defaults:
       run:
         working-directory: backend
@@ -35,7 +50,24 @@ jobs:
       - name: Auditoría de vulnerabilidades Python (pip-audit)
         run: pip-audit -r requirements.txt
 
+      - name: Migraciones Alembic y seed de zonas
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: "3306"
+          MYSQL_USER: test_user
+          MYSQL_PASSWORD: test_password
+          MYSQL_DB: test_botica
+        run: |
+          alembic upgrade head
+          python -c "import pathlib, pymysql; c=pymysql.connect(host='127.0.0.1',port=3306,user='test_user',password='test_password',database='test_botica',autocommit=True); c.cursor().execute(pathlib.Path('../infra/seed-zonas.sql').read_text(encoding='utf-8')); c.close()"
+
       - name: Ejecutar suite Pytest
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: "3306"
+          MYSQL_USER: test_user
+          MYSQL_PASSWORD: test_password
+          MYSQL_DB: test_botica
         run: pytest -q --color=no
 
   frontend:
