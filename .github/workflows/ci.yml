@@ -1,0 +1,107 @@
+name: CI — Backend, Frontend y Seguridad
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend (Pytest + SAST + pip-audit)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password
+          MYSQL_DATABASE: test_botica
+          MYSQL_USER: test_user
+          MYSQL_PASSWORD: test_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u test_user -ptest_password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+      rabbitmq:
+        image: rabbitmq:3
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd="rabbitmq-diagnostics -q ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: SAST con Bandit (MEDIUM/HIGH bloqueantes)
+        run: bandit -r src -ll
+
+      - name: Auditoría de vulnerabilidades Python (pip-audit)
+        run: pip-audit -r requirements.txt
+
+      - name: Migraciones Alembic y seed de zonas
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: "3306"
+          MYSQL_USER: test_user
+          MYSQL_PASSWORD: test_password
+          MYSQL_DB: test_botica
+        run: |
+          alembic upgrade head
+          python -c "import pathlib, pymysql; c=pymysql.connect(host='127.0.0.1',port=3306,user='test_user',password='test_password',database='test_botica',autocommit=True); c.cursor().execute(pathlib.Path('../infra/seed-zonas.sql').read_text(encoding='utf-8')); c.close()"
+
+      - name: Ejecutar suite Pytest
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: "3306"
+          MYSQL_USER: test_user
+          MYSQL_PASSWORD: test_password
+          MYSQL_DB: test_botica
+        run: pytest -q --color=no
+
+  frontend:
+    name: Frontend (Vitest + TypeScript + Build + npm audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Pruebas unitarias y de componentes (Vitest)
+        run: npm test
+
+      - name: Typecheck y build de producción (tsc + Vite)
+        run: npm run build
+
+      - name: Auditoría de seguridad npm
+        run: npm audit --audit-level=high
