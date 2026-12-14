@@ -22,4 +22,7 @@ export type { DataTableColumn, DataTableProps } from './DataTable';
 export { MetricCard } from './MetricCard';
 export type { MetricCardProps } from './MetricCard';
 
+export { BrandLogo } from './BrandLogo';
+export type { BrandLogoProps, BrandLogoSize, BrandLogoVariant } from './BrandLogo';
+
 export { PRODUCT_PLACEHOLDER_URL } from './placeholder';

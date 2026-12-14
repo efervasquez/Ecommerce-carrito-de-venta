@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Lock, Menu, Plus, ShoppingCart, X } from 'lucide-react';
+import { ArrowLeft, Lock, Menu, ShoppingCart, X } from 'lucide-react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
+import { BrandLogo } from '../components/ui';
 import { isReclamosEnabled } from '../config/features';
 import { getCart } from '../services/cart';
 import { useAuthStore } from '../store/useAuthStore';
@@ -81,12 +82,7 @@ export const StorefrontLayout: React.FC<StorefrontLayoutProps> = ({
       <header className={styles.header}>
         {isFocusedCheckout ? (
           <div className={styles.headerInner}>
-            <span className={styles.brand}>
-              <span className={styles.brandMark} aria-hidden="true">
-                <Plus size={16} strokeWidth={2.2} aria-hidden={true} />
-              </span>
-              Botica la Luz
-            </span>
+            <BrandLogo size="md" />
             <Link to="/carrito" className={styles.backLink}>
               <ArrowLeft size={16} strokeWidth={1.75} aria-hidden={true} />
               Volver al carrito
@@ -111,10 +107,7 @@ export const StorefrontLayout: React.FC<StorefrontLayoutProps> = ({
               </button>
 
               <Link to="/" className={styles.brand}>
-                <span className={styles.brandMark} aria-hidden="true">
-                  <Plus size={16} strokeWidth={2.2} aria-hidden={true} />
-                </span>
-                Botica la Luz
+                <BrandLogo size="md" />
               </Link>
 
               <nav aria-label="Navegación principal" className={styles.nav}>
@@ -181,7 +174,7 @@ export const StorefrontLayout: React.FC<StorefrontLayoutProps> = ({
             className={styles.drawer}
           >
             <div className={styles.drawerHeader}>
-              <span className={styles.brand}>Botica la Luz</span>
+              <BrandLogo size="sm" />
               <button
                 type="button"
                 aria-label="Cerrar menú"

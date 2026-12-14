@@ -5,7 +5,6 @@ import {
   MapPin,
   Menu,
   Package,
-  Plus,
   ShieldAlert,
   Store,
   Truck,
@@ -13,7 +12,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { AlertBanner } from '../components/ui';
+import { AlertBanner, BrandLogo } from '../components/ui';
 import { isReclamosEnabled } from '../config/features';
 import { useAuthStore } from '../store/useAuthStore';
 import { useAuthHydrating } from './AuthHydrationContext';
@@ -225,11 +224,7 @@ export const BackofficeLayout: React.FC<BackofficeLayoutProps> = ({ children }) 
 
       <aside className={styles.sidebar}>
         <div className={styles.sidebarBrand}>
-          <span className={styles.brandRow}>
-            <Plus size={18} strokeWidth={2.2} aria-hidden={true} />
-            Botica la Luz
-          </span>
-          <span className={styles.brandSubtitle}>Backoffice</span>
+          <BrandLogo size="md" subtitle="Backoffice" />
         </div>
 
         <nav aria-label="Menú operativo" className={styles.navList}>
@@ -276,7 +271,7 @@ export const BackofficeLayout: React.FC<BackofficeLayoutProps> = ({ children }) 
               className={styles.drawer}
             >
               <div className={styles.drawerHeader}>
-                <span className={styles.brandRow}>Botica la Luz</span>
+                <BrandLogo size="sm" subtitle="Backoffice" />
                 <button
                   type="button"
                   aria-label="Cerrar menú operativo"
