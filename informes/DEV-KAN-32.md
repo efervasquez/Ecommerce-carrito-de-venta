@@ -40,3 +40,14 @@
 4. **Cumplimiento de caja negra y propiedad de rutas:**
    - No se leyó, modificó ni ejecutó `frontend/tests/e2e/storefront-v2-visual.spec.ts` ni ningún test existente.
    - No se tocaron `backend/**`, `SECURITY-REPORT.md`, `accesos_user.txt`, `contratos/**`, `docs/**` ni `adrs/**`.
+
+---
+
+## 3. Arbitraje Vuelta 1 y pulido final de píxeles (auditoría Playwright `375×812` y `1440×900`)
+
+1. **Accesibilidad `/receta` (`frontend/src/pages/OcrReceta.tsx` + `OcrReceta.module.css`):**
+   - Agregado encabezado semántico de página con `<h1>Lectura de receta médica (OCR)</h1>` y subtítulo breve dentro de `PageMain` antes de `<LeerReceta />`, resolviendo el hallazgo `main h1` en `/receta` sin modificar `LeerReceta.tsx`.
+2. **Pulido visual en grilla de 4 columnas (`frontend/src/pages/Catalogo.module.css`):**
+   - Añadido `min-width: 0` en `.card` y `.stockAlertWrap` (`max-width: 100%`), y estilizado `.stockAlertWrap > span` con `white-space: normal`, `line-height: 1.3`, `max-width: 100%`, `text-align: left`, `border-radius: var(--radius-md)`, `align-items: flex-start` y `overflow-wrap: anywhere` para que el badge `"Últimas unidades disponibles (menos de 6 en stock)"` envuelva limpiamente sin recortarse contra el borde derecho en desktop `1440px`.
+3. **Verificación post-pulido:**
+   - `Set-Location frontend; npm run build` → **EXIT 0**.
