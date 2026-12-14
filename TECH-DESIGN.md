@@ -15,7 +15,7 @@ y `AGENTS.md`.
 
 ## Arquitectura de componentes
 
-- **frontend/** — React 18 + Vite (S.P.A. responsive con virtual scrolling `@tanstack/react-virtual`, ADR 0010).
+- **frontend/** — React 18 + Vite (S.P.A. responsive con virtual scrolling dinámico `measureElement` de `@tanstack/react-virtual`, CSS Modules + `tokens.css` WCAG AA, `lucide-react`, fuentes self-hosted sin CDN y code-splitting Storefront/Backoffice, ADR 0010 y ADR 0021).
   TanStack Query (estado de servidor) + Zustand (estado de cliente). Habla con el backend solo por REST `/api/v1`.
 - **backend/** — FastAPI (Python 3.12) monolito modular por capas
   (`Handler/Route -> Controller -> Service -> Repository`), módulos: auth, catálogo, carrito,
@@ -61,6 +61,7 @@ y `AGENTS.md`.
 | [ADR-0018](adrs/0018-transporte-smtp.md) | Transporte de correo (Brevo 300 mails/día + colas separadas) | Aceptado |
 | [ADR-0019](adrs/0019-seguridad-perimetral-iis.md) | Seguridad perimetral en IIS 10 (CSP Stripe + URL Rewrite contextual) | Aceptado |
 | [ADR-0020](adrs/0020-reporteria-backoffice.md) | Reportería del Backoffice (read-model materializado en MySQL) | Aceptado |
+| [ADR-0021](adrs/0021-arquitectura-ui-design-system.md) | Arquitectura UI, Design System y Assets Self-Hosted (CSS Modules, `lucide-react`, fuentes LAN/IIS, `measureElement`, CSP `data:`) | Aceptado |
 
 ## Modelo de datos
 
