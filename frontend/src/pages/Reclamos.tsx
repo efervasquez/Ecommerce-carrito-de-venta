@@ -1,6 +1,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { PageMain } from '../layouts/ShellContext';
 import { ESTADOS_RECLAMO, getReclamos, ReclamoListado } from '../modules/reclamos/api';
 
 export const Reclamos: React.FC = () => {
@@ -14,7 +15,7 @@ export const Reclamos: React.FC = () => {
     : [];
 
   return (
-    <main style={styles.page}>
+    <PageMain style={styles.page}>
       <header style={styles.header}>
         <h1 style={styles.title}>Historial de reclamos</h1>
         <Link to="/reclamos/nuevo" style={styles.link}>
@@ -58,7 +59,7 @@ export const Reclamos: React.FC = () => {
       <p style={styles.estados}>
         Estados posibles: {ESTADOS_RECLAMO.join(' · ')}
       </p>
-    </main>
+    </PageMain>
   );
 };
 

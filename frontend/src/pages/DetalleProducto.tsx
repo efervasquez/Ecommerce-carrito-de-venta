@@ -1,8 +1,27 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ChevronRight,
+  Info,
+  Minus,
+  Plus,
+  ShieldAlert,
+  ShoppingCart,
+} from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
-import { obtenerProductoDetalle } from '../services/catalog';
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  PRODUCT_PLACEHOLDER_URL,
+} from '../components/ui';
+import { PageMain } from '../layouts/ShellContext';
 import { addCartItem, CartResponse, getCart } from '../services/cart';
+import { obtenerProductoDetalle } from '../services/catalog';
+import styles from './DetalleProducto.module.css';
 
 export const DetalleProducto: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
@@ -10,6 +29,7 @@ export const DetalleProducto: React.FC = () => {
   const [errorCantidad, setErrorCantidad] = useState<string | null>(null);
   const [cartMessage, setCartMessage] = useState<string | null>(null);
   const queryClient = useQueryClient();
+
   const cartQuery = useQuery({ queryKey: ['carrito'], queryFn: getCart });
   const addMutation = useMutation({
     mutationFn: (quantity: number) => addCartItem(Number(id), quantity),
@@ -25,18 +45,54 @@ export const DetalleProducto: React.FC = () => {
     enabled: Boolean(id),
   });
 
-  if (detailQuery.isLoading) return <p role="status" style={styles.status}>Cargando producto...</p>;
-  if (detailQuery.isError) {
+  if (detailQuery.isLoading) {
     return (
-      <main style={styles.container}>
-        <p role="alert" style={styles.error}>{detailQuery.error.message}</p>
-        <Link to="/catalogo" style={styles.link}>Volver al catálogo</Link>
-      </main>
+      <PageMain className={styles.page}>
+        <p role="status" className={styles.status}>
+          Cargando producto...
+        </p>
+      </PageMain>
     );
   }
+
+  if (detailQuery.isError) {
+    return (
+      <PageMain className={styles.page}>
+        <AlertBanner variant="error">{detailQuery.error.message}</AlertBanner>
+        <Link to="/catalogo" className={styles.backLink}>
+          <ArrowLeft size={16} strokeWidth={1.75} aria-hidden={true} />
+          Volver al catálogo
+        </Link>
+      </PageMain>
+    );
+  }
+
   if (!detailQuery.data) return null;
 
   const product = detailQuery.data;
+  const hasDiscount = product.descuento_porcentaje > 0;
+  const finalPrice = hasDiscount
+    ? product.precio_regular * (1 - product.descuento_porcentaje / 100)
+    : product.precio_regular;
+
+  const parsedCantidad = Number(cantidad);
+  const currentNumeric = Number.isFinite(parsedCantidad) ? parsedCantidad : 1;
+  const decrementDisabled = product.stock_disponible < 1 || currentNumeric <= 1;
+  const incrementDisabled =
+    product.stock_disponible < 1 || currentNumeric >= product.stock_disponible;
+
+  const handleDecrement = () => {
+    const next = Math.max(1, Math.floor(currentNumeric) - 1);
+    setCantidad(String(next));
+    setErrorCantidad(null);
+  };
+
+  const handleIncrement = () => {
+    const next = Math.min(product.stock_disponible, Math.floor(currentNumeric) + 1);
+    setCantidad(String(next));
+    setErrorCantidad(null);
+  };
+
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const parsed = Number(cantidad);
@@ -52,87 +108,182 @@ export const DetalleProducto: React.FC = () => {
     addMutation.mutate(parsed);
   };
 
+  const cartTotal = (cartQuery.data?.items_oferta ?? [])
+    .concat(cartQuery.data?.items_regulares ?? [])
+    .reduce((total, item) => total + item.cantidad, 0);
+
   return (
-    <main style={styles.container}>
-      <Link to="/catalogo" style={styles.link}>Volver al catálogo</Link>
-      <article style={styles.card}>
-        <img
-          src={product.imagen_url ?? 'https://placehold.co/800x600?text=Producto'}
-          alt={product.nombre}
-          style={styles.image}
-        />
-        <section>
-          <h1 style={styles.title}>{product.nombre}</h1>
-          <p style={styles.components}>{product.componentes}</p>
-          <p style={styles.price}>{product.moneda} {product.precio_regular.toFixed(2)}</p>
-          {product.descuento_porcentaje > 0 && <p style={styles.offer}>Oferta -{product.descuento_porcentaje}%</p>}
-          {product.precios_bajos && <p style={styles.lowPrice}>Precios bajos</p>}
-          <p style={styles.badge}>
-            {product.requiere_receta ? 'Necesita receta para la venta' : 'Producto de venta libre'}
-          </p>
-          <p><strong>Stock disponible:</strong> {product.stock_disponible}</p>
-          <p><strong>Presentación:</strong> {product.presentacion}</p>
-          <p><strong>Detalle:</strong> {product.detalle}</p>
-          <p><strong>Modalidades de entrega:</strong> {product.metodos_entrega.join(', ')}</p>
+    <PageMain className={styles.page}>
+      <div className={styles.topBar}>
+        <nav aria-label="Ruta de navegación" className={styles.breadcrumb}>
+          <Link to="/catalogo" className={styles.breadcrumbLink}>
+            Catálogo
+          </Link>
+          <ChevronRight size={14} strokeWidth={1.75} aria-hidden={true} />
+          <span aria-current="page" className={styles.breadcrumbCurrent}>
+            {product.nombre}
+          </span>
+        </nav>
 
-          <h2 style={styles.sectionTitle}>Contraindicaciones</h2>
-          <p>{product.contraindicaciones}</p>
-          <h2 style={styles.sectionTitle}>Precauciones/Advertencias</h2>
-          <p>{product.precauciones_advertencias}</p>
-          <h2 style={styles.sectionTitle}>Reacciones adversas</h2>
-          <p>{product.reacciones_adversas}</p>
+        <Link to="/catalogo" className={styles.backLink}>
+          <ArrowLeft size={16} strokeWidth={1.75} aria-hidden={true} />
+          Volver al catálogo
+        </Link>
+      </div>
 
-          <form onSubmit={submit} style={styles.purchaseForm} noValidate>
-            <label htmlFor="cantidad">Cantidad</label>
-            <input
-              id="cantidad"
-              name="cantidad"
-              type="number"
-              min="1"
-              max={product.stock_disponible}
-              step="1"
-              value={cantidad}
-              onChange={(event) => setCantidad(event.target.value)}
-              style={styles.quantity}
-            />
-            {errorCantidad && <p role="alert" style={styles.error}>{errorCantidad}</p>}
-            <button
+      <Card as="article" className={styles.productCard}>
+        <div className={styles.mediaColumn}>
+          <img
+            src={product.imagen_url ?? PRODUCT_PLACEHOLDER_URL}
+            alt={product.nombre}
+            className={styles.image}
+          />
+        </div>
+
+        <section className={styles.infoColumn}>
+          <div className={styles.badgesRow}>
+            <Badge variant={product.requiere_receta ? 'receta' : 'venta-libre'}>
+              {product.requiere_receta
+                ? 'Necesita receta para la venta'
+                : 'Producto de venta libre'}
+            </Badge>
+            {hasDiscount && (
+              <Badge variant="oferta">Oferta -{product.descuento_porcentaje}%</Badge>
+            )}
+            {product.precios_bajos && <Badge variant="precios-bajos">Precios bajos</Badge>}
+            {product.stock_bajo && (
+              <Badge
+                variant="stock-bajo"
+                icon={<AlertTriangle size={14} strokeWidth={1.75} aria-hidden={true} />}
+              >
+                Últimas unidades disponibles (menos de 6 en stock)
+              </Badge>
+            )}
+          </div>
+
+          <h1 className={styles.title}>{product.nombre}</h1>
+          <p className={styles.components}>{product.componentes}</p>
+
+          <div className={styles.priceGroup}>
+            {hasDiscount && (
+              <del className={`${styles.regularPrice} tabular-nums`}>
+                {product.moneda} {product.precio_regular.toFixed(2)}
+              </del>
+            )}
+            <p className={`${styles.price} tabular-nums`}>
+              {product.moneda} {finalPrice.toFixed(2)}
+            </p>
+          </div>
+
+          <div className={styles.metaList}>
+            <p className={styles.metaItem}>
+              <strong>Stock disponible:</strong>{' '}
+              <span className="tabular-nums">{product.stock_disponible}</span>
+            </p>
+            <p className={styles.metaItem}>
+              <strong>Presentación:</strong> {product.presentacion}
+            </p>
+            <p className={styles.metaItem}>
+              <strong>Detalle:</strong> {product.detalle}
+            </p>
+            <p className={styles.metaItem}>
+              <strong>Modalidades de entrega:</strong> {product.metodos_entrega.join(', ')}
+            </p>
+          </div>
+
+          <form onSubmit={submit} className={styles.purchaseForm} noValidate>
+            <label htmlFor="cantidad" className={styles.label}>
+              Cantidad
+            </label>
+            <div className={styles.stepperRow}>
+              <button
+                type="button"
+                aria-label="Disminuir cantidad"
+                disabled={decrementDisabled}
+                onClick={handleDecrement}
+                className={styles.stepperButton}
+              >
+                <Minus size={16} strokeWidth={1.75} aria-hidden={true} />
+              </button>
+              <input
+                id="cantidad"
+                name="cantidad"
+                type="number"
+                min="1"
+                max={product.stock_disponible}
+                step="1"
+                value={cantidad}
+                onChange={(event) => setCantidad(event.target.value)}
+                className={`${styles.quantityInput} tabular-nums`}
+              />
+              <button
+                type="button"
+                aria-label="Aumentar cantidad"
+                disabled={incrementDisabled}
+                onClick={handleIncrement}
+                className={styles.stepperButton}
+              >
+                <Plus size={16} strokeWidth={1.75} aria-hidden={true} />
+              </button>
+            </div>
+            <p className={styles.limitHint}>
+              Límite de hasta 3 unidades por SKU para compras como invitado.
+            </p>
+
+            {errorCantidad && <AlertBanner variant="error">{errorCantidad}</AlertBanner>}
+
+            <Button
               type="submit"
               disabled={product.stock_disponible < 1 || addMutation.isPending}
-              style={styles.button}
+              className={styles.addButton}
             >
+              <ShoppingCart size={18} strokeWidth={1.75} aria-hidden={true} />
               Agregar al carrito
-            </button>
-            {cartMessage && <p aria-live="polite" style={styles.localCart}>{cartMessage}</p>}
+            </Button>
+
+            {cartMessage && (
+              <p aria-live="polite" className={styles.localCart}>
+                {cartMessage}
+              </p>
+            )}
+
             {cartQuery.data && (
-              <Link to="/carrito" style={styles.link}>Ver carrito ({(cartQuery.data?.items_oferta ?? []).concat(cartQuery.data?.items_regulares ?? []).reduce((total, item) => total + item.cantidad, 0)})</Link>
+              <Link to="/carrito" className={styles.cartLink}>
+                Ver carrito ({cartTotal})
+              </Link>
             )}
           </form>
         </section>
-      </article>
-    </main>
-  );
-};
+      </Card>
 
-const styles: Record<string, React.CSSProperties> = {
-  container: { minHeight: '100vh', background: '#f8fafc', padding: '1rem', fontFamily: 'system-ui, -apple-system, sans-serif' },
-  card: { maxWidth: 960, margin: '1rem auto', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, padding: '1.25rem', display: 'grid', gridTemplateColumns: 'minmax(240px, 0.8fr) minmax(0, 1.2fr)', gap: '1.5rem' },
-  image: { width: '100%', maxHeight: 420, objectFit: 'cover', borderRadius: 8, background: '#f1f5f9' },
-  title: { marginTop: 0, color: '#1e293b' },
-  components: { color: '#64748b' },
-  price: { fontSize: '1.35rem', fontWeight: 700, color: '#0f172a' },
-  offer: { color: '#b45309', fontWeight: 700 },
-  lowPrice: { color: '#047857', fontWeight: 700 },
-  badge: { display: 'inline-block', padding: '0.4rem 0.6rem', borderRadius: 4, background: '#ede9fe', color: '#5b21b6', fontWeight: 600 },
-  sectionTitle: { marginBottom: '0.25rem', color: '#334155', fontSize: '1rem' },
-  purchaseForm: { marginTop: '1.25rem', borderTop: '1px solid #e2e8f0', paddingTop: '1rem' },
-  quantity: { display: 'block', width: 100, marginTop: '0.4rem', padding: '0.55rem', border: '1px solid #cbd5e1', borderRadius: 4 },
-  button: { marginTop: '0.75rem', padding: '0.7rem 1rem', border: 0, borderRadius: 5, background: '#0f766e', color: '#fff', fontWeight: 700 },
-  localCart: { color: '#047857', fontWeight: 600 },
-  error: { color: '#b91c1c', background: '#fef2f2', padding: '0.65rem', borderRadius: 5 },
-  status: { padding: '2rem', color: '#475569' },
-  link: { color: '#2563eb', fontWeight: 600 },
-  productLink: { color: '#1e293b', textDecoration: 'none' },
+      {/* Bloques clínicos siempre desplegados sin pestañas (RNF-02) */}
+      <Card as="section" className={styles.clinicalCard} aria-label="Información clínica">
+        <div className={`${styles.clinicalBlock} ${styles.clinicalDanger}`}>
+          <h2 className={styles.sectionTitle}>
+            <ShieldAlert size={18} strokeWidth={1.75} aria-hidden={true} />
+            Contraindicaciones
+          </h2>
+          <p className={styles.clinicalText}>{product.contraindicaciones}</p>
+        </div>
+
+        <div className={`${styles.clinicalBlock} ${styles.clinicalWarning}`}>
+          <h2 className={styles.sectionTitle}>
+            <AlertTriangle size={18} strokeWidth={1.75} aria-hidden={true} />
+            Precauciones/Advertencias
+          </h2>
+          <p className={styles.clinicalText}>{product.precauciones_advertencias}</p>
+        </div>
+
+        <div className={`${styles.clinicalBlock} ${styles.clinicalInfo}`}>
+          <h2 className={styles.sectionTitle}>
+            <Info size={18} strokeWidth={1.75} aria-hidden={true} />
+            Reacciones adversas
+          </h2>
+          <p className={styles.clinicalText}>{product.reacciones_adversas}</p>
+        </div>
+      </Card>
+    </PageMain>
+  );
 };
 
 export default DetalleProducto;

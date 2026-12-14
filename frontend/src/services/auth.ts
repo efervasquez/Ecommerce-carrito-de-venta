@@ -92,3 +92,16 @@ export function restablecerContrasena(
     body: JSON.stringify({ token, password }),
   });
 }
+
+export interface PerfilResponse extends UsuarioPublico {
+  estado?: string;
+}
+
+export function obtenerPerfil(token: string): Promise<PerfilResponse> {
+  return request<PerfilResponse>('/auth/me', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+}

@@ -1,0 +1,100 @@
+.page {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6) var(--space-4);
+}
+
+.card {
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-brand-primary);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-h2);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-text-primary);
+}
+
+.loading {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+}
+
+.dataBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.globalRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.globalLabel {
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.services {
+  border-top: 1px solid var(--color-border-default);
+  padding-top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.serviceRow {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-body-sm);
+  color: var(--color-text-primary);
+}
+
+.serviceName {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.statusOk {
+  color: var(--color-success-text);
+  font-weight: 600;
+}
+
+.statusFail {
+  color: var(--color-error-text);
+  font-weight: 600;
+}
+
+.refreshButton {
+  align-self: flex-start;
+}
+
+@media (max-width: 767px) {
+  .page {
+    padding: var(--space-4) 0;
+  }
+
+  .refreshButton {
+    width: 100%;
+  }
+}

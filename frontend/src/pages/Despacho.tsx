@@ -1,20 +1,42 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CheckCircle2, History, MapPin, Truck } from 'lucide-react';
 import {
-  HistorialEstado,
+  DespachoHistorial,
+  getEstadoBadgeVariant,
+} from '../components/DespachoHistorial';
+import { AlertBanner, Badge, Button, Card } from '../components/ui';
+import { isReclamosEnabled } from '../config/features';
+import { PageMain } from '../layouts/ShellContext';
+import { InspeccionCampo } from '../modules/reclamos/InspeccionCampo';
+import {
   autoAsignar,
   cambiarEstado,
   getHistorial,
   getMisPedidos,
   getPendientes,
 } from '../services/despacho';
-import { InspeccionCampo } from '../modules/reclamos/InspeccionCampo';
+import { getZonas } from '../services/pagos';
+import styles from './Despacho.module.css';
 
 export const Despacho: React.FC = () => {
   const queryClient = useQueryClient();
   const [zonaId, setZonaId] = useState(1);
   const [message, setMessage] = useState<string | null>(null);
+  const [messageIsError, setMessageIsError] = useState(false);
   const [historialNumero, setHistorialNumero] = useState<string | null>(null);
+
+  const zonasQuery = useQuery({
+    queryKey: ['zonas'],
+    queryFn: getZonas,
+  });
+  const zonas = Array.isArray(zonasQuery.data) ? zonasQuery.data : [];
+
+  useEffect(() => {
+    if (zonas.length > 0 && !zonas.some((z) => z.id === zonaId)) {
+      setZonaId(zonas[0].id);
+    }
+  }, [zonas, zonaId]);
 
   const pendientesQuery = useQuery({
     queryKey: ['despacho-pendientes', zonaId],
@@ -42,179 +64,172 @@ export const Despacho: React.FC = () => {
   const asignar = useMutation({
     mutationFn: (numero: string) => autoAsignar(numero),
     onSuccess: (pedido) => {
+      setMessageIsError(false);
       setMessage(`Pedido ${pedido.numero} asignado.`);
       refrescar();
     },
-    onError: (error: Error) => setMessage(error.message),
+    onError: (error: Error) => {
+      setMessageIsError(true);
+      setMessage(error.message);
+    },
   });
 
   const avanzar = useMutation({
     mutationFn: ({ numero, estado }: { numero: string; estado: 'En camino' | 'Entregado' }) =>
       cambiarEstado(numero, estado),
     onSuccess: (pedido) => {
+      setMessageIsError(false);
       setMessage(`Pedido ${pedido.numero} actualizado a ${pedido.estado}.`);
       refrescar();
     },
-    onError: (error: Error) => setMessage(error.message),
+    onError: (error: Error) => {
+      setMessageIsError(true);
+      setMessage(error.message);
+    },
   });
 
   return (
-    <main style={styles.page}>
-      <header style={styles.header}>
-        <h1 style={styles.title}>Despacho de pedidos</h1>
-        <div style={styles.filters}>
-          <label htmlFor="zona" style={styles.label}>
+    <PageMain className={styles.page}>
+      <header className={styles.header}>
+        <h1 className={styles.title}>Despacho de pedidos</h1>
+        <div className={styles.zoneFilter}>
+          <label htmlFor="zona" className={styles.label}>
             Zona
           </label>
-          <input
+          <select
             id="zona"
-            type="number"
-            min="1"
             value={zonaId}
             onChange={(event) => setZonaId(Number(event.target.value))}
-            style={styles.input}
-          />
+            className={styles.select}
+          >
+            {zonas.length === 0 ? (
+              <option value={1}>Zona 1</option>
+            ) : (
+              zonas.map((zona) => (
+                <option key={zona.id} value={zona.id}>
+                  {zona.nombre} - {zona.distrito}
+                </option>
+              ))
+            )}
+          </select>
         </div>
       </header>
 
-      {message && <p role="status" style={styles.message}>{message}</p>}
+      {message && (
+        <AlertBanner
+          variant={messageIsError ? 'error' : 'success'}
+          role={messageIsError ? 'alert' : 'status'}
+        >
+          {message}
+        </AlertBanner>
+      )}
 
-      <section style={styles.card} aria-labelledby="pendientes-title">
-        <h2 id="pendientes-title" style={styles.subtitle}>
+      <Card as="section" className={styles.sectionCard} aria-labelledby="pendientes-title">
+        <h2 id="pendientes-title" className={styles.sectionTitle}>
           Pendientes (FIFO)
         </h2>
         {pendientesQuery.isLoading && <p role="status">Cargando pendientes...</p>}
         {pendientesQuery.isError && (
-          <p role="alert" style={styles.error}>
-            {(pendientesQuery.error as Error).message}
-          </p>
+          <AlertBanner variant="error">{(pendientesQuery.error as Error).message}</AlertBanner>
         )}
         {!pendientesQuery.isLoading && pendientes.length === 0 && (
-          <p>No hay pedidos pendientes en la zona.</p>
+          <p className={styles.emptyText}>No hay pedidos pendientes en la zona.</p>
         )}
-        {pendientes.map((pedido) => (
-          <article key={pedido.numero} style={styles.row}>
-            <span style={styles.numero}>{pedido.numero}</span>
-            <span style={styles.badge}>{pedido.estado}</span>
-            <span style={styles.meta}>
-              {pedido.metodo_entrega} · {pedido.monto.toFixed(2)} PEN
-            </span>
-            <span style={styles.meta}>{new Date(pedido.creado_en).toLocaleString()}</span>
-            <button
-              type="button"
-              onClick={() => asignar.mutate(pedido.numero)}
-              disabled={asignar.isPending}
-              style={styles.primary}
-            >
-              Auto-asignar
-            </button>
-          </article>
-        ))}
-      </section>
+        <div className={styles.list}>
+          {pendientes.map((pedido) => (
+            <article key={pedido.numero} className={styles.orderCard}>
+              <div className={styles.orderTop}>
+                <span className={styles.orderNumber}>{pedido.numero}</span>
+                <Badge variant={getEstadoBadgeVariant(pedido.estado)}>{pedido.estado}</Badge>
+              </div>
+              <p className={`${styles.meta} tabular-nums`}>
+                {pedido.metodo_entrega} · {pedido.monto.toFixed(2)} PEN
+              </p>
+              <p className={styles.meta}>{new Date(pedido.creado_en).toLocaleString()}</p>
+              <div className={styles.actions}>
+                <Button
+                  type="button"
+                  onClick={() => asignar.mutate(pedido.numero)}
+                  disabled={asignar.isPending}
+                  className={styles.actionButton}
+                >
+                  <MapPin size={16} strokeWidth={1.75} aria-hidden={true} />
+                  Auto-asignar
+                </Button>
+              </div>
+            </article>
+          ))}
+        </div>
+      </Card>
 
-      <section style={styles.card} aria-labelledby="mios-title">
-        <h2 id="mios-title" style={styles.subtitle}>Mis pedidos</h2>
-        {misPedidos.length === 0 && <p>No tienes pedidos asignados.</p>}
-        {misPedidos.map((pedido) => (
-          <article key={pedido.numero} style={styles.row}>
-            <span style={styles.numero}>{pedido.numero}</span>
-            <span style={styles.badge}>{pedido.estado}</span>
-            <span style={styles.meta}>
-              {pedido.metodo_entrega} · {pedido.monto.toFixed(2)} PEN
-            </span>
-            {pedido.estado === 'Preparando producto' && (
-              <button
-                type="button"
-                onClick={() => avanzar.mutate({ numero: pedido.numero, estado: 'En camino' })}
-                disabled={avanzar.isPending}
-                style={styles.primary}
-              >
-                En camino
-              </button>
-            )}
-            {pedido.estado === 'En camino' && (
-              <button
-                type="button"
-                onClick={() => avanzar.mutate({ numero: pedido.numero, estado: 'Entregado' })}
-                disabled={avanzar.isPending}
-                style={styles.primary}
-              >
-                Entregado
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() =>
-                setHistorialNumero(historialNumero === pedido.numero ? null : pedido.numero)
-              }
-              style={styles.secondary}
-            >
-              Ver historial
-            </button>
-          </article>
-        ))}
+      <Card as="section" className={styles.sectionCard} aria-labelledby="mios-title">
+        <h2 id="mios-title" className={styles.sectionTitle}>
+          Mis pedidos
+        </h2>
+        {misPedidos.length === 0 && (
+          <p className={styles.emptyText}>No tienes pedidos asignados.</p>
+        )}
+        <div className={styles.list}>
+          {misPedidos.map((pedido) => (
+            <article key={pedido.numero} className={styles.orderCard}>
+              <div className={styles.orderTop}>
+                <span className={styles.orderNumber}>{pedido.numero}</span>
+                <Badge variant={getEstadoBadgeVariant(pedido.estado)}>{pedido.estado}</Badge>
+              </div>
+              <p className={`${styles.meta} tabular-nums`}>
+                {pedido.metodo_entrega} · {pedido.monto.toFixed(2)} PEN
+              </p>
+              <div className={styles.actions}>
+                {pedido.estado === 'Preparando producto' && (
+                  <Button
+                    type="button"
+                    onClick={() => avanzar.mutate({ numero: pedido.numero, estado: 'En camino' })}
+                    disabled={avanzar.isPending}
+                    className={styles.actionButton}
+                  >
+                    <Truck size={16} strokeWidth={1.75} aria-hidden={true} />
+                    En camino
+                  </Button>
+                )}
+                {pedido.estado === 'En camino' && (
+                  <Button
+                    type="button"
+                    onClick={() => avanzar.mutate({ numero: pedido.numero, estado: 'Entregado' })}
+                    disabled={avanzar.isPending}
+                    className={styles.actionButton}
+                  >
+                    <CheckCircle2 size={16} strokeWidth={1.75} aria-hidden={true} />
+                    Entregado
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() =>
+                    setHistorialNumero(historialNumero === pedido.numero ? null : pedido.numero)
+                  }
+                  className={styles.actionButton}
+                >
+                  <History size={16} strokeWidth={1.75} aria-hidden={true} />
+                  Ver historial
+                </Button>
+              </div>
+            </article>
+          ))}
+        </div>
         {historialNumero && misPedidos.some((p) => p.numero === historialNumero) && (
-          <Historial
+          <DespachoHistorial
             numero={historialNumero}
+            estadoActual={misPedidos.find((p) => p.numero === historialNumero)?.estado}
             items={historialQuery.data}
             loading={historialQuery.isLoading}
           />
         )}
-      </section>
+      </Card>
 
-      <InspeccionCampo />
-    </main>
+      {isReclamosEnabled() && <InspeccionCampo />}
+    </PageMain>
   );
-};
-
-function Historial({
-  numero,
-  items,
-  loading,
-}: {
-  numero: string;
-  items: HistorialEstado[] | undefined;
-  loading: boolean;
-}) {
-  if (loading) return <p role="status">Cargando historial...</p>;
-  const filas = Array.isArray(items) ? items : [];
-  return (
-    <div style={styles.historial} aria-label={`Historial de ${numero}`}>
-      <h3 style={styles.historialTitle}>Historial de {numero}</h3>
-      {filas.length === 0 ? (
-        <p>Sin transiciones registradas.</p>
-      ) : (
-        <ol>
-          {filas.map((fila, index) => (
-            <li key={`${fila.estado_nuevo}-${index}`}>
-              {fila.estado_anterior ?? '—'} → {fila.estado_nuevo} · {new Date(fila.timestamp).toLocaleString()}
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
-  );
-}
-
-const styles: Record<string, React.CSSProperties> = {
-  page: { minHeight: '100vh', background: '#f8fafc', padding: '1rem', fontFamily: 'system-ui, -apple-system, sans-serif' },
-  header: { maxWidth: 900, margin: '0 auto 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' },
-  title: { color: '#1e293b' },
-  subtitle: { fontSize: '1.15rem', color: '#1e293b' },
-  filters: { display: 'flex', gap: '0.5rem', alignItems: 'center' },
-  label: { fontWeight: 600, color: '#334155' },
-  input: { width: 90, padding: '0.45rem', border: '1px solid #cbd5e1', borderRadius: 4 },
-  card: { maxWidth: 900, margin: '0.75rem auto', padding: '1rem', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8 },
-  row: { display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' },
-  numero: { fontWeight: 700, color: '#1e293b' },
-  badge: { padding: '0.15rem 0.5rem', borderRadius: 999, background: '#e0f2fe', color: '#0369a1', fontSize: '0.85rem' },
-  meta: { color: '#64748b', fontSize: '0.9rem' },
-  primary: { padding: '0.5rem 0.85rem', border: 0, borderRadius: 5, background: '#0f766e', color: '#fff', fontWeight: 700 },
-  secondary: { padding: '0.4rem 0.7rem', border: '1px solid #cbd5e1', borderRadius: 4, background: '#f8fafc', color: '#334155' },
-  message: { maxWidth: 900, margin: '0 auto 0.5rem', padding: '0.6rem', background: '#ecfdf5', color: '#047857', borderRadius: 5 },
-  historial: { marginTop: '0.75rem', padding: '0.75rem', background: '#f8fafc', borderRadius: 6 },
-  historialTitle: { fontSize: '1rem', color: '#334155' },
-  error: { color: '#b91c1c' },
 };
 
 export default Despacho;

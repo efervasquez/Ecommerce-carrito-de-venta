@@ -1,0 +1,285 @@
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-bg-canvas);
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 200;
+  background-color: var(--color-bg-surface);
+  border-bottom: 1px solid var(--color-border-default);
+  box-shadow: var(--shadow-xs);
+}
+
+.headerInner {
+  max-width: var(--container-storefront);
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.leftGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-brand-primary);
+  font-weight: 700;
+  font-size: var(--text-h3);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.brandMark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-brand-primary-subtle);
+  color: var(--color-brand-primary);
+  border: 1px solid var(--color-brand-primary);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.navLink {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  font-size: var(--text-body-sm);
+  text-decoration: none;
+  padding: var(--space-2) var(--space-1);
+}
+
+.navLink:hover {
+  color: var(--color-brand-primary);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.cartLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-brand-primary-subtle);
+  border: 1px solid var(--color-brand-primary);
+  color: var(--color-brand-primary-hover);
+  font-weight: 600;
+  font-size: var(--text-body-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.accountDesktop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.userEmail {
+  font-size: var(--text-body-sm);
+  color: var(--color-text-muted);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.authLink {
+  color: var(--color-brand-accent-text);
+  font-weight: 600;
+  font-size: var(--text-body-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.registerLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--color-brand-primary);
+  color: var(--color-text-inverse);
+  font-weight: 600;
+  font-size: var(--text-body-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.registerLink:hover {
+  background-color: var(--color-brand-primary-hover);
+}
+
+.panelLink {
+  color: var(--color-brand-primary);
+  font-weight: 600;
+  font-size: var(--text-body-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.logoutButton {
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-radius: var(--radius-md);
+  background-color: var(--color-danger-subtle-bg);
+  color: var(--color-error-text);
+  font-weight: 600;
+  font-size: var(--text-body-sm);
+  cursor: pointer;
+}
+
+.logoutButton:hover {
+  background-color: var(--color-danger-subtle-hover);
+}
+
+.menuButton {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.secureBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-success-bg);
+  border: 1px solid var(--color-success-border);
+  color: var(--color-success-text);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-brand-accent-text);
+  font-weight: 600;
+  font-size: var(--text-body-sm);
+  text-decoration: none;
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--container-storefront);
+  margin: 0 auto;
+  padding: var(--space-4);
+}
+
+.footer {
+  margin-top: auto;
+  background-color: var(--color-bg-surface);
+  border-top: 1px solid var(--color-border-default);
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+  text-align: center;
+  padding: var(--space-4);
+}
+
+.drawerBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 800;
+  background-color: rgba(15, 23, 42, 0.55);
+  display: flex;
+}
+
+.drawer {
+  width: 280px;
+  max-width: 85vw;
+  height: 100%;
+  background-color: var(--color-bg-surface);
+  box-shadow: var(--shadow-md);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  overflow-y: auto;
+}
+
+.drawerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.drawerNav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.drawerLink {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.drawerLink:hover {
+  background-color: var(--color-bg-subtle);
+}
+
+.drawerAccount {
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-default);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+@media (max-width: 767px) {
+  .menuButton {
+    display: inline-flex;
+  }
+
+  .nav,
+  .accountDesktop {
+    display: none;
+  }
+}

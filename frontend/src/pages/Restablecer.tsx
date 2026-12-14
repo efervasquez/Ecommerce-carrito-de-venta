@@ -1,12 +1,17 @@
 import React, { useState } from 'react';
+import { Eye, EyeOff, KeyRound } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { AlertBanner, Button, Card, Input } from '../components/ui';
+import { PageMain } from '../layouts/ShellContext';
 import { ApiError, restablecerContrasena } from '../services/auth';
+import styles from './Restablecer.module.css';
 
 export const Restablecer: React.FC = () => {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') ?? '';
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -39,74 +44,86 @@ export const Restablecer: React.FC = () => {
   };
 
   return (
-    <main style={styles.container}>
-      <section style={styles.form}>
-        <h1 style={styles.title}>Restablecer contraseña</h1>
+    <PageMain className={styles.page}>
+      {/* Aislamiento estricto HU-02 CA-3: sin <nav> ni enlaces a la tienda */}
+      <Card as="section" className={styles.card}>
+        <div className={styles.header}>
+          <p className={styles.eyebrow}>
+            <KeyRound size={16} strokeWidth={1.75} aria-hidden={true} />
+            Restablecimiento seguro
+          </p>
+          <h1 className={styles.title}>Restablecer contraseña</h1>
+        </div>
 
         {enlaceInvalido ? (
-          <>
-            <p role="alert" style={styles.error}>{error}</p>
-            <Link to="/recuperar" style={styles.buttonLink}>Solicitar nuevo enlace</Link>
-          </>
+          <div className={styles.stateBox}>
+            <AlertBanner variant="error">{error}</AlertBanner>
+            <p className={styles.helperText}>
+              El formulario ha sido bloqueado porque este enlace ya fue utilizado o venció.
+            </p>
+            <Link to="/recuperar" className={styles.actionLink}>
+              Solicitar nuevo enlace
+            </Link>
+          </div>
         ) : mensaje ? (
-          <>
-            <p style={styles.mensaje}>{mensaje}</p>
-            <Link to="/login" style={styles.buttonLink}>Ir a iniciar sesión</Link>
-          </>
+          <div className={styles.stateBox}>
+            <AlertBanner variant="success">{mensaje}</AlertBanner>
+            <Link to="/login" className={styles.actionLink}>
+              Ir a iniciar sesión
+            </Link>
+          </div>
         ) : (
-          <form onSubmit={handleSubmit} noValidate>
-            <label htmlFor="password" style={styles.label}>Nueva contraseña</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              style={styles.input}
-            />
+          <form onSubmit={handleSubmit} className={styles.form} noValidate>
+            <p className={styles.subtitle}>
+              Por seguridad, define tu nueva contraseña para continuar.
+            </p>
 
-            <label htmlFor="confirm_password" style={{ ...styles.label, marginTop: '0.75rem' }}>
-              Confirmar contraseña
-            </label>
-            <input
+            <div className={styles.passwordRow}>
+              <Input
+                id="password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                label="Nueva contraseña"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                wrapperClassName={styles.passwordField}
+              />
+              <button
+                type="button"
+                aria-pressed={showPassword}
+                aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                onClick={() => setShowPassword((prev) => !prev)}
+                className={styles.toggleButton}
+              >
+                {showPassword ? (
+                  <EyeOff size={18} strokeWidth={1.75} aria-hidden={true} />
+                ) : (
+                  <Eye size={18} strokeWidth={1.75} aria-hidden={true} />
+                )}
+              </button>
+            </div>
+
+            <Input
               id="confirm_password"
               name="confirm_password"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
+              label="Confirmar contraseña"
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
-              style={styles.input}
             />
 
-            {error && <p role="alert" style={styles.error}>{error}</p>}
-            <button type="submit" disabled={enviando} style={styles.button}>
+            {error && <AlertBanner variant="error">{error}</AlertBanner>}
+
+            <Button type="submit" disabled={enviando} className={styles.submitButton}>
               Actualizar contraseña
-            </button>
+            </Button>
           </form>
         )}
-      </section>
-    </main>
+      </Card>
+    </PageMain>
   );
-};
-
-const styles: Record<string, React.CSSProperties> = {
-  container: {
-    minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
-    backgroundColor: '#f8fafc', padding: '1rem',
-  },
-  form: {
-    width: '100%', maxWidth: 420, backgroundColor: '#ffffff', padding: '2rem',
-    borderRadius: 8, border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
-    fontFamily: 'system-ui, -apple-system, sans-serif',
-  },
-  title: { marginTop: 0, fontSize: '1.4rem', color: '#1e293b' },
-  label: { display: 'block', marginBottom: '0.5rem', fontWeight: 600, color: '#334155' },
-  input: { width: '100%', padding: '0.6rem', borderRadius: 4, border: '1px solid #cbd5e1', fontSize: '1rem', boxSizing: 'border-box' },
-  error: { color: '#ef4444', backgroundColor: '#fef2f2', padding: '0.6rem', borderRadius: 4, margin: '0.75rem 0 0' },
-  mensaje: { color: '#047857', backgroundColor: '#ecfdf5', padding: '0.6rem', borderRadius: 4, margin: '0.75rem 0 0' },
-  button: { marginTop: '1rem', width: '100%', padding: '0.6rem 1rem', backgroundColor: '#2563eb', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 500, fontSize: '1rem' },
-  buttonLink: { display: 'block', marginTop: '1rem', padding: '0.6rem 1rem', backgroundColor: '#2563eb', color: '#fff', borderRadius: 4, textDecoration: 'none', textAlign: 'center', fontWeight: 500 },
 };
 
 export default Restablecer;

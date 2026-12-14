@@ -1,0 +1,143 @@
+/* Tokens de diseño WCAG 2.1 AA — Botica la Luz (ADR-0021, docs/ux/DESIGN-SYSTEM.md §2-§4) */
+
+:root {
+  /* 2.1 Marca y Superficies */
+  --color-brand-primary: #0F766E;
+  --color-brand-primary-hover: #115E59;
+  --color-brand-primary-subtle: #F0FDFA;
+  --color-brand-accent: #0284C7;
+  --color-brand-accent-text: #0369A1;
+  --color-bg-canvas: #F8FAFC;
+  --color-bg-surface: #FFFFFF;
+  --color-bg-subtle: #F1F5F9;
+  --color-border-default: #E2E8F0;
+  --color-border-strong: #94A3B8;
+
+  /* 2.2 Texto Neutro */
+  --color-text-primary: #0F172A;
+  --color-text-secondary: #334155;
+  --color-text-muted: #475569;
+  --color-text-inverse: #FFFFFF;
+
+  /* 2.3 Tokens Semánticos de Negocio (PRD v1.8) */
+  --color-offer-bg: #FEF3C7;
+  --color-offer-border: #F59E0B;
+  --color-offer-text: #92400E;
+
+  --color-low-price-bg: #DCFCE7;
+  --color-low-price-border: #22C55E;
+  --color-low-price-text: #166534;
+
+  --color-low-stock-bg: #FEE2E2;
+  --color-low-stock-border: #EF4444;
+  --color-low-stock-text: #991B1B;
+
+  --color-rx-bg: #F3E8FF;
+  --color-rx-border: #9333EA;
+  --color-rx-text: #6B21A8;
+
+  --color-otc-bg: #E0F2FE;
+  --color-otc-border: #38BDF8;
+  --color-otc-text: #075985;
+
+  --color-reservation-bg: #FFFBEB;
+  --color-reservation-border: #D97706;
+  --color-reservation-text: #92400E;
+
+  /* 2.4 Tokens Semánticos de Estados del Pedido (4 estados RF-07.3) */
+  --color-order-registrado-bg: #E0F2FE;
+  --color-order-registrado-border: #0284C7;
+  --color-order-registrado-text: #075985;
+
+  --color-order-preparando-bg: #FEF3C7;
+  --color-order-preparando-border: #D97706;
+  --color-order-preparando-text: #92400E;
+
+  --color-order-en-camino-bg: #EDE9FE;
+  --color-order-en-camino-border: #7C3AED;
+  --color-order-en-camino-text: #5B21B6;
+
+  --color-order-entregado-bg: #DCFCE7;
+  --color-order-entregado-border: #16A34A;
+  --color-order-entregado-text: #166534;
+
+  /* Sub-flujo posterior de reclamos (HU-09) */
+  --color-claim-active-bg: #E0F2FE;
+  --color-claim-active-text: #075985;
+  --color-claim-resolved-bg: #DCFCE7;
+  --color-claim-resolved-text: #166534;
+  --color-claim-escalated-bg: #FEE2E2;
+  --color-claim-escalated-border: #DC2626;
+  --color-claim-escalated-text: #991B1B;
+
+  /* 2.5 Tokens de Feedback del Sistema */
+  --color-success-bg: #ECFDF5;
+  --color-success-border: #10B981;
+  --color-success-text: #065F46;
+
+  --color-error-bg: #FEF2F2;
+  --color-error-border: #EF4444;
+  --color-error-border-strong: #DC2626;
+  --color-error-text: #991B1B;
+
+  --color-danger-subtle-bg: #FEE2E2;
+  --color-danger-subtle-hover: #FECACA;
+
+  --color-warning-bg: #FFFBEB;
+  --color-warning-border: #F59E0B;
+  --color-warning-text: #92400E;
+
+  --color-info-bg: #EFF6FF;
+  --color-info-border: #3B82F6;
+  --color-info-text: #1E40AF;
+
+  /* 3. Tipografía */
+  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --text-h1: 1.875rem;
+  --text-h2: 1.375rem;
+  --text-h3: 1.125rem;
+  --text-body: 1rem;
+  --text-body-sm: 0.875rem;
+  --text-caption: 0.75rem;
+  --text-price-lg: 1.75rem;
+  --text-kpi: 2rem;
+
+  /* 4.1 Escala de Espaciado (base 4px) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* 4.2 Radios de borde y sombras */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 9999px;
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-md: 0 12px 28px rgba(15, 23, 42, 0.14);
+
+  /* 4.3 Contenedores y layout */
+  --container-storefront: 1200px;
+  --container-auth: 460px;
+  --container-backoffice: 1360px;
+  --sidebar-width: 260px;
+  --touch-target-min: 44px;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --text-h1: 1.5rem;
+    --text-h2: 1.25rem;
+    --text-h3: 1.0625rem;
+    --text-price-lg: 1.5rem;
+    --text-kpi: 1.5rem;
+  }
+}
