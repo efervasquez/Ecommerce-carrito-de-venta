@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Link } from 'react-router-dom';
+import { PRODUCT_PLACEHOLDER_URL } from '../components/ui';
+import { PageMain } from '../layouts/ShellContext';
 import { addCartItem, CartResponse, getCart } from '../services/cart';
 import { buscarCatalogo, ProductoCatalogo } from '../services/catalog';
 
@@ -71,7 +73,7 @@ export const Catalogo: React.FC = () => {
   };
 
   return (
-    <main style={styles.page}>
+    <PageMain style={styles.page}>
       <header style={styles.header}>
         <div>
           <p style={styles.eyebrow}>Botica la Luz</p>
@@ -116,7 +118,7 @@ export const Catalogo: React.FC = () => {
                   }}
                 >
                   <img
-                    src={product.imagen_url ?? 'https://placehold.co/640x480?text=Producto'}
+                    src={product.imagen_url ?? PRODUCT_PLACEHOLDER_URL}
                     alt={product.nombre}
                     style={styles.image}
                   />
@@ -154,7 +156,7 @@ export const Catalogo: React.FC = () => {
       )}
 
       {catalogQuery.isFetchingNextPage && <p role="status" style={styles.status}>Cargando más productos...</p>}
-    </main>
+    </PageMain>
   );
 };
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { PageMain } from '../layouts/ShellContext';
 import {
   actualizarProducto,
   crearProducto,
@@ -111,7 +112,7 @@ export const ProductoForm: React.FC = () => {
   }
 
   return (
-    <main style={styles.page}>
+    <PageMain style={styles.page}>
       <section style={styles.card}>
         <h1 style={styles.title}>
           {editando ? 'Editar producto' : 'Nuevo producto'}
@@ -315,7 +316,7 @@ export const ProductoForm: React.FC = () => {
           </Link>
         </p>
       </section>
-    </main>
+    </PageMain>
   );
 };
 

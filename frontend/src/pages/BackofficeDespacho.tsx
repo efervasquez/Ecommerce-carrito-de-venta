@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PageMain } from '../layouts/ShellContext';
 import {
   HistorialEstado,
   PedidoDespacho,
@@ -86,7 +87,7 @@ export const BackofficeDespacho: React.FC = () => {
   }
 
   return (
-    <main style={styles.page}>
+    <PageMain style={styles.page}>
       <header style={styles.header}>
         <h1 style={styles.title}>Buzón de despacho</h1>
       </header>
@@ -211,7 +212,7 @@ export const BackofficeDespacho: React.FC = () => {
           </section>
         ))
       )}
-    </main>
+    </PageMain>
   );
 };
 

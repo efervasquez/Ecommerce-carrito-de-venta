@@ -8,6 +8,8 @@ import {
   getMisPedidos,
   getPendientes,
 } from '../services/despacho';
+import { isReclamosEnabled } from '../config/features';
+import { PageMain } from '../layouts/ShellContext';
 import { InspeccionCampo } from '../modules/reclamos/InspeccionCampo';
 
 export const Despacho: React.FC = () => {
@@ -59,7 +61,7 @@ export const Despacho: React.FC = () => {
   });
 
   return (
-    <main style={styles.page}>
+    <PageMain style={styles.page}>
       <header style={styles.header}>
         <h1 style={styles.title}>Despacho de pedidos</h1>
         <div style={styles.filters}>
@@ -162,8 +164,8 @@ export const Despacho: React.FC = () => {
         )}
       </section>
 
-      <InspeccionCampo />
-    </main>
+      {isReclamosEnabled() && <InspeccionCampo />}
+    </PageMain>
   );
 };
 

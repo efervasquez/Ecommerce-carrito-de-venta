@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { PageMain } from '../layouts/ShellContext';
 import { ApiError, solicitarRecuperacion } from '../services/auth';
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -36,7 +37,7 @@ export const Recuperar: React.FC = () => {
   };
 
   return (
-    <main style={styles.container}>
+    <PageMain style={styles.container}>
       <form onSubmit={handleSubmit} style={styles.form} noValidate>
         <h1 style={styles.title}>Recuperar contraseña</h1>
         <label htmlFor="email" style={styles.label}>Correo electrónico</label>
@@ -57,7 +58,7 @@ export const Recuperar: React.FC = () => {
           Enviar enlace
         </button>
       </form>
-    </main>
+    </PageMain>
   );
 };
 

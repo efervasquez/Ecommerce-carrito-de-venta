@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { PageMain } from '../layouts/ShellContext';
 import { ApiError, restablecerContrasena } from '../services/auth';
 
 export const Restablecer: React.FC = () => {
@@ -39,7 +40,7 @@ export const Restablecer: React.FC = () => {
   };
 
   return (
-    <main style={styles.container}>
+    <PageMain style={styles.container}>
       <section style={styles.form}>
         <h1 style={styles.title}>Restablecer contraseña</h1>
 
@@ -86,7 +87,7 @@ export const Restablecer: React.FC = () => {
           </form>
         )}
       </section>
-    </main>
+    </PageMain>
   );
 };
 

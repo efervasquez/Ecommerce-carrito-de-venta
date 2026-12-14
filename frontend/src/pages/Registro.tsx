@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { PageMain } from '../layouts/ShellContext';
 import { ApiError, solicitarRegistro } from '../services/auth';
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -36,7 +37,7 @@ export const Registro: React.FC = () => {
   };
 
   return (
-    <main style={styles.container}>
+    <PageMain style={styles.container}>
       <form onSubmit={handleSubmit} style={styles.form} noValidate>
         <h1 style={styles.title}>Crear cuenta</h1>
 
@@ -72,7 +73,7 @@ export const Registro: React.FC = () => {
           </a>
         </p>
       </form>
-    </main>
+    </PageMain>
   );
 };
 

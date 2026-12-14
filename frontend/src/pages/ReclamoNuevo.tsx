@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { PageMain } from '../layouts/ShellContext';
 import {
   crearReclamo,
   getPedido,
@@ -88,7 +89,7 @@ export const ReclamoNuevo: React.FC = () => {
   };
 
   return (
-    <main style={styles.page}>
+    <PageMain style={styles.page}>
       <section style={styles.card}>
         <h1 style={styles.title}>Registrar reclamo</h1>
         <p style={styles.help}>
@@ -223,7 +224,7 @@ export const ReclamoNuevo: React.FC = () => {
           </Link>
         </p>
       </section>
-    </main>
+    </PageMain>
   );
 };
 

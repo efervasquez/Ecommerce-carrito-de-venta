@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { LeerReceta } from '../components/LeerReceta';
+import { PRODUCT_PLACEHOLDER_URL } from '../components/ui';
+import { PageMain } from '../layouts/ShellContext';
 import {
   CartItem,
   CartResponse,
@@ -45,7 +47,7 @@ export const Carrito: React.FC = () => {
 
   const renderItem = (item: CartItem) => (
     <article key={item.producto_id} style={styles.item}>
-      <img src={item.imagen_url ?? 'https://placehold.co/160x120?text=Producto'} alt={item.nombre} style={styles.image} />
+      <img src={item.imagen_url ?? PRODUCT_PLACEHOLDER_URL} alt={item.nombre} style={styles.image} />
       <div style={styles.itemContent}>
         <Link to={`/catalogo/productos/${item.producto_id}`} style={styles.name}>{item.nombre}</Link>
         <p style={styles.itemText}>{item.precio_final.toFixed(2)} PEN · Stock: {item.stock_disponible}</p>
@@ -76,7 +78,7 @@ export const Carrito: React.FC = () => {
   );
 
   return (
-    <main style={styles.page}>
+    <PageMain style={styles.page}>
       <header style={styles.header}>
         <h1 style={styles.title}>Carrito</h1>
         <Link to="/catalogo" style={styles.link}>Seguir comprando</Link>
@@ -110,7 +112,7 @@ export const Carrito: React.FC = () => {
         </button>
         <Link to="/checkout" style={styles.link}>Continuar al pago</Link>
       </aside>
-    </main>
+    </PageMain>
   );
 };
 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { PageMain } from '../layouts/ShellContext';
 
 export interface ProductoListado {
   id: number;
@@ -186,7 +187,7 @@ export const BackofficeInventario: React.FC = () => {
   };
 
   return (
-    <main style={styles.page}>
+    <PageMain style={styles.page}>
       <header style={styles.header}>
         <h1 style={styles.title}>Inventario</h1>
         <Link to="/backoffice/inventario/nuevo" style={styles.link}>
@@ -310,7 +311,7 @@ export const BackofficeInventario: React.FC = () => {
           </table>
         </section>
       )}
-    </main>
+    </PageMain>
   );
 };
 

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { loadStripe } from '@stripe/stripe-js';
 import { CardElement, Elements, useElements, useStripe } from '@stripe/react-stripe-js';
 import { Link } from 'react-router-dom';
+import { PageMain } from '../layouts/ShellContext';
 import { getCart } from '../services/cart';
 import {
   createDireccion,
@@ -211,17 +212,17 @@ export const Checkout: React.FC = () => {
 
   if (confirmado) {
     return (
-      <main>
+      <PageMain>
         <h1>¡Pago confirmado!</h1>
         <p>{`#${confirmado.numero}`}</p>
         <p>{`S/ ${confirmado.monto.toFixed(2)}`}</p>
         <Link to={`/pedidos/${confirmado.numero}`}>Ver detalle del pedido</Link>
-      </main>
+      </PageMain>
     );
   }
 
   return (
-    <main>
+    <PageMain>
       <Elements stripe={stripePromise}>
         <CheckoutForm
           total={total}
@@ -230,7 +231,7 @@ export const Checkout: React.FC = () => {
           onConfirmado={setConfirmado}
         />
       </Elements>
-    </main>
+    </PageMain>
   );
 };
 

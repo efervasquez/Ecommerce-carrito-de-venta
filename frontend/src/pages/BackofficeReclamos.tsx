@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { PageMain } from '../layouts/ShellContext';
 import {
   ESTADOS_RECLAMO,
   getReclamo,
@@ -37,7 +38,7 @@ export const BackofficeReclamos: React.FC = () => {
   };
 
   return (
-    <main style={styles.page}>
+    <PageMain style={styles.page}>
       <header style={styles.header}>
         <h1 style={styles.title}>Panel de reclamos</h1>
       </header>
@@ -130,7 +131,7 @@ export const BackofficeReclamos: React.FC = () => {
           );
         })}
       </div>
-    </main>
+    </PageMain>
   );
 };
 

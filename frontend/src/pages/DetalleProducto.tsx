@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { PRODUCT_PLACEHOLDER_URL } from '../components/ui';
+import { PageMain } from '../layouts/ShellContext';
 import { obtenerProductoDetalle } from '../services/catalog';
 import { addCartItem, CartResponse, getCart } from '../services/cart';
 
@@ -28,10 +30,10 @@ export const DetalleProducto: React.FC = () => {
   if (detailQuery.isLoading) return <p role="status" style={styles.status}>Cargando producto...</p>;
   if (detailQuery.isError) {
     return (
-      <main style={styles.container}>
+      <PageMain style={styles.container}>
         <p role="alert" style={styles.error}>{detailQuery.error.message}</p>
         <Link to="/catalogo" style={styles.link}>Volver al catálogo</Link>
-      </main>
+      </PageMain>
     );
   }
   if (!detailQuery.data) return null;
@@ -53,11 +55,11 @@ export const DetalleProducto: React.FC = () => {
   };
 
   return (
-    <main style={styles.container}>
+    <PageMain style={styles.container}>
       <Link to="/catalogo" style={styles.link}>Volver al catálogo</Link>
       <article style={styles.card}>
         <img
-          src={product.imagen_url ?? 'https://placehold.co/800x600?text=Producto'}
+          src={product.imagen_url ?? PRODUCT_PLACEHOLDER_URL}
           alt={product.nombre}
           style={styles.image}
         />
@@ -110,7 +112,7 @@ export const DetalleProducto: React.FC = () => {
           </form>
         </section>
       </article>
-    </main>
+    </PageMain>
   );
 };
 

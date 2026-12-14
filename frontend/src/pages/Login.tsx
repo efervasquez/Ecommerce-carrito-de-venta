@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { PageMain } from '../layouts/ShellContext';
 import { ApiError, login } from '../services/auth';
 import { useAuthStore } from '../store/useAuthStore';
 
@@ -28,7 +29,7 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <main style={styles.container}>
+    <PageMain style={styles.container}>
       <form onSubmit={handleSubmit} style={styles.form} noValidate>
         <h1 style={styles.title}>Iniciar sesión</h1>
 
@@ -79,7 +80,7 @@ export const Login: React.FC = () => {
           </Link>
         </p>
       </form>
-    </main>
+    </PageMain>
   );
 };
 

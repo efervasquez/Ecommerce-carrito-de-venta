@@ -1,0 +1,117 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 24px;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background-color: currentColor;
+  flex-shrink: 0;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.oferta {
+  background-color: var(--color-offer-bg);
+  border-color: var(--color-offer-border);
+  color: var(--color-offer-text);
+}
+
+.precios-bajos {
+  background-color: var(--color-low-price-bg);
+  border-color: var(--color-low-price-border);
+  color: var(--color-low-price-text);
+}
+
+.stock-bajo {
+  background-color: var(--color-low-stock-bg);
+  border-color: var(--color-low-stock-border);
+  color: var(--color-low-stock-text);
+}
+
+.receta {
+  background-color: var(--color-rx-bg);
+  border-color: var(--color-rx-border);
+  color: var(--color-rx-text);
+}
+
+.venta-libre {
+  background-color: var(--color-otc-bg);
+  border-color: var(--color-otc-border);
+  color: var(--color-otc-text);
+}
+
+.reserva {
+  background-color: var(--color-reservation-bg);
+  border-color: var(--color-reservation-border);
+  color: var(--color-reservation-text);
+}
+
+.registrado {
+  background-color: var(--color-order-registrado-bg);
+  border-color: var(--color-order-registrado-border);
+  color: var(--color-order-registrado-text);
+}
+
+.preparando {
+  background-color: var(--color-order-preparando-bg);
+  border-color: var(--color-order-preparando-border);
+  color: var(--color-order-preparando-text);
+}
+
+.en-camino {
+  background-color: var(--color-order-en-camino-bg);
+  border-color: var(--color-order-en-camino-border);
+  color: var(--color-order-en-camino-text);
+}
+
+.entregado {
+  background-color: var(--color-order-entregado-bg);
+  border-color: var(--color-order-entregado-border);
+  color: var(--color-order-entregado-text);
+}
+
+.success {
+  background-color: var(--color-success-bg);
+  border-color: var(--color-success-border);
+  color: var(--color-success-text);
+}
+
+.error {
+  background-color: var(--color-error-bg);
+  border-color: var(--color-error-border);
+  color: var(--color-error-text);
+}
+
+.warning {
+  background-color: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
+  color: var(--color-warning-text);
+}
+
+.info {
+  background-color: var(--color-info-bg);
+  border-color: var(--color-info-border);
+  color: var(--color-info-text);
+}
+
+.neutral {
+  background-color: var(--color-bg-subtle);
+  border-color: var(--color-border-default);
+  color: var(--color-text-secondary);
+}

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { PageMain } from '../layouts/ShellContext';
 import { useAuthStore } from '../store/useAuthStore';
 
 export const Home: React.FC = () => {
@@ -7,7 +8,7 @@ export const Home: React.FC = () => {
   const clearSession = useAuthStore((state) => state.clearSession);
 
   return (
-    <main style={styles.container}>
+    <PageMain style={styles.container}>
       <h1 style={styles.title}>Botica la Luz</h1>
 
       {usuario ? (
@@ -30,7 +31,7 @@ export const Home: React.FC = () => {
 
       <a href="/catalogo" style={styles.catalogLink}>Explorar catálogo</a>
       <a href="/carrito" style={styles.catalogLink}>Ver carrito</a>
-    </main>
+    </PageMain>
   );
 };
 

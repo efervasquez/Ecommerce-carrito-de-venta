@@ -1,6 +1,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { PageMain } from '../layouts/ShellContext';
 import { getPedido } from '../services/pagos';
 
 export const Confirmacion: React.FC = () => {
@@ -17,7 +18,7 @@ export const Confirmacion: React.FC = () => {
   if (!pedido) return null;
 
   return (
-    <main style={styles.page}>
+    <PageMain style={styles.page}>
       <h1>¡Pago confirmado!</h1>
       <p>{`#${pedido.numero}`}</p>
       <p>{`S/ ${pedido.monto.toFixed(2)}`}</p>
@@ -31,7 +32,7 @@ export const Confirmacion: React.FC = () => {
         ))}
       </ul>
       <Link to="/catalogo">Seguir comprando</Link>
-    </main>
+    </PageMain>
   );
 };
 

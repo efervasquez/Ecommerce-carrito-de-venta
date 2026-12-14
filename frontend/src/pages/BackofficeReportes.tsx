@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { PageMain } from '../layouts/ShellContext';
 
 export interface VentasReporte {
   fecha_inicio: string;
@@ -126,7 +127,7 @@ export const BackofficeReportes: React.FC = () => {
   const inventario = inventarioQuery.data;
 
   return (
-    <main style={styles.page}>
+    <PageMain style={styles.page}>
       <header style={styles.header}>
         <h1 style={styles.title}>Reportes del Backoffice</h1>
       </header>
@@ -247,7 +248,7 @@ export const BackofficeReportes: React.FC = () => {
           </div>
         )}
       </section>
-    </main>
+    </PageMain>
   );
 };
 

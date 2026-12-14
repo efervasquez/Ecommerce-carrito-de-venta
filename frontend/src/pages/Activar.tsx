@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { PageMain } from '../layouts/ShellContext';
 import { activarCuenta, ApiError } from '../services/auth';
 
 export const Activar: React.FC = () => {
@@ -40,7 +41,7 @@ export const Activar: React.FC = () => {
   };
 
   return (
-    <main style={styles.container}>
+    <PageMain style={styles.container}>
       <form onSubmit={handleSubmit} style={styles.form} noValidate>
         <h1 style={styles.title}>Activar cuenta</h1>
 
@@ -90,7 +91,7 @@ export const Activar: React.FC = () => {
           </p>
         )}
       </form>
-    </main>
+    </PageMain>
   );
 };
 

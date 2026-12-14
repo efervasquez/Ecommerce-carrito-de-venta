@@ -1,0 +1,30 @@
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-bg-canvas);
+}
+
+.header {
+  background-color: var(--color-bg-surface);
+  border-bottom: 1px solid var(--color-border-default);
+  padding: var(--space-4);
+  text-align: center;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-brand-primary);
+  font-weight: 700;
+  font-size: var(--text-h3);
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--container-auth);
+  margin: 0 auto;
+  padding: var(--space-4);
+}
