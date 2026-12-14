@@ -52,3 +52,13 @@
 3. **Cumplimiento de caja negra y propiedad de rutas**:
    - No se leyó, modificó ni ejecutó `frontend/tests/Kan31CatalogoGrillaToasts.test.tsx` ni ningún archivo bajo `frontend/tests/**`.
    - No se tocaron `backend/**`, `SECURITY-REPORT.md`, `accesos_user.txt`, `contratos/**`, `docs/**` ni `adrs/**`.
+
+---
+
+## 3. Arbitraje Vuelta 1 (Blindaje defensivo en `Catalogo.tsx` ante respuesta sin `items`)
+- **Hallazgo:** Cuando el mock de `/api/v1/catalogo` devuelve `{}` sin propiedad `items` (`Kan19Fase0.test.tsx`), `pages.flatMap((page) => page.items)` producía `[undefined]` y `getItemKey` lanzaba `TypeError: Cannot read properties of undefined (reading 'id')`.
+- **Corrección aplicada (`frontend/src/pages/Catalogo.tsx`):**
+  - `products` ahora normaliza defensivamente con `(catalogQuery.data?.pages ?? []).flatMap((page) => (Array.isArray(page?.items) ? page.items : [])).filter((product): product is ProductoCatalogo => Boolean(product && typeof product === 'object'))`.
+  - `getNextPageParam` usa `lastPage?.has_next`.
+  - `getItemKey` usa `rows[index]?.map((product, idx) => product?.id ?? idx).join('-') ?? index`.
+- **Verificación post-corrección:** `cd frontend && npm run build` ejecutado nuevamente con **EXIT 0**.

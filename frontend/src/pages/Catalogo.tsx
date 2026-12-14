@@ -112,11 +112,16 @@ export const Catalogo: React.FC = () => {
     queryKey: ['catalogo', query],
     queryFn: ({ pageParam }) => buscarCatalogo(query, pageParam, PAGE_SIZE),
     initialPageParam: null as string | null,
-    getNextPageParam: (lastPage) => (lastPage.has_next ? lastPage.next_cursor : undefined),
+    getNextPageParam: (lastPage) => (lastPage?.has_next ? lastPage.next_cursor : undefined),
   });
 
   const products = useMemo(
-    () => catalogQuery.data?.pages.flatMap((page) => page.items) ?? [],
+    () =>
+      (catalogQuery.data?.pages ?? [])
+        .flatMap((page) => (Array.isArray(page?.items) ? page.items : []))
+        .filter(
+          (product): product is ProductoCatalogo => Boolean(product && typeof product === 'object'),
+        ),
     [catalogQuery.data],
   );
 
@@ -167,7 +172,8 @@ export const Catalogo: React.FC = () => {
     getScrollElement: () => scrollRef.current,
     estimateSize: () => 400,
     overscan: 2,
-    getItemKey: (index) => rows[index]?.map((product) => product.id).join('-') ?? index,
+    getItemKey: (index) =>
+      rows[index]?.map((product, idx) => product?.id ?? idx).join('-') ?? index,
   });
 
   const virtualItems = virtualizer.getVirtualItems();
