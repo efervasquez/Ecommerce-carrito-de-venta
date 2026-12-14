@@ -5,9 +5,9 @@ Plataforma e-commerce web responsive con catálogo virtualizado, carrito con res
 ## Estructura principal
 
 - `backend/` — API REST asíncrona en FastAPI (`src/main.py`), workers RabbitMQ (`src/workers/main.py`) y migraciones Alembic (`alembic/versions/`).
-- `frontend/` — SPA en React 18 + Vite (`src/App.tsx`), TanStack Query y Zustand.
+- `frontend/` — SPA en React 18 + Vite (`src/App.tsx`), TanStack Query/Virtual (`measureElement`), Zustand, Design System WCAG 2.1 AA con CSS Modules + `tokens.css`, `lucide-react`, fuentes self-hosted (`@fontsource-variable/inter` + `@fontsource/jetbrains-mono`), App Shells (`StorefrontLayout` y `BackofficeLayout` RBAC) y despliegue IIS (`frontend/web.config`).
 - `infra/` — Semillas y scripts PowerShell/SQL (`catalogo-seed.json`, `seed-zonas.sql`, `purge-expired-carts.ps1`, `seed-meilisearch.ps1`, `setup-worker-service.ps1`).
-- `contratos/`, `informes/`, `HUs/`, `adrs/`, `docs/` — Especificaciones, ADRs (`0001`–`0020`), contratos e informes de entrega/veredicto.
+- `contratos/`, `informes/`, `HUs/`, `adrs/`, `docs/` — Especificaciones, ADRs (`0001`–`0021`), diseño UX (`docs/ux/`), evaluaciones PM/ARCH, contratos e informes de entrega/veredicto.
 
 ## Puesta en marcha local
 
@@ -37,12 +37,12 @@ cd frontend
 npm install
 npm run dev
 ```
-Vite levanta en `http://localhost:5173` con proxy `/api` hacia `http://127.0.0.1:8000` (`frontend/vite.config.ts`).
+Vite levanta en `http://localhost:5173` con proxy `/api` hacia `http://127.0.0.1:8000` (`frontend/vite.config.ts`). Para despliegue estático en Windows/IIS 10 se incluye `frontend/web.config` (SPA fallback, MIME `.woff2`, caché `immutable` y cabeceras CSP/seguridad).
 
 ## Pruebas y build
 
-* **Backend:** `cd backend && .\.venv\Scripts\python.exe -m pytest -c tests\pytest.ini tests\<archivo>.py`
-* **Frontend:** `cd frontend && npx vitest run`
+* **Backend:** `cd backend && .\.venv\Scripts\python.exe -m pytest`
+* **Frontend:** `cd frontend && npm test`
 * **Build frontend:** `cd frontend && npm run build`
 
 ## Puertas del sistema (resumen)
@@ -54,7 +54,7 @@ Vite levanta en `http://localhost:5173` con proxy `/api` hacia `http://127.0.0.1
   * `/carrito`, `/carrito/items`, `/carrito/items/{producto_id}`, `/checkout`
   * `/ocr/recetas`, `/ocr/jobs/{job_id}`, `/ocr/jobs/{job_id}/confirmar`
   * `/zonas`, `/direcciones`, `/pagos/webhook`, `/pagos/{payment_intent_id}`, `/pedidos/{numero}`
-  * `/despacho/*` (`pedidos`, `zonas`, `asignaciones`, `pedidos/pendientes`, `pedidos/mios`, `pedidos/{numero}/auto-asignar`, `pedidos/{numero}/estado`, `pedidos/{numero}/historial`)
+  * `/despacho/*` (`pedidos`, `zonas`, `motorizados`, `asignaciones`, `pedidos/pendientes`, `pedidos/mios`, `pedidos/{numero}/auto-asignar`, `pedidos/{numero}/estado`, `pedidos/{numero}/historial`)
   * `/reclamos/*` (alta, listado, detalle, reemplazo, `reembolso` → `405`, evidencias)
   * `/backoffice/productos/*` (listado, detalle, alta, edición y ajuste de stock)
   * `/backoffice/reportes/*` (`ventas`, `pedidos-balance`, `inventario-critico`)
