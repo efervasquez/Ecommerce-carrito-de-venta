@@ -11,6 +11,8 @@ from src.modules.pagos.schemas import (
     DireccionResponse,
     PagoEstadoResponse,
     PedidoResponse,
+    SandboxConfirmInput,
+    SandboxConfirmResponse,
     WebhookResponse,
     ZonaResponse,
 )
@@ -66,6 +68,22 @@ async def webhook_pagos(
         raise HTTPException(status_code=400, detail="Evento de webhook inválido.") from exc
     procesado = await service.procesar_webhook(session, evento)
     return WebhookResponse(recibido=True, procesado=procesado)
+
+
+@router.post(
+    "/pagos/{payment_intent_id}/sandbox-confirmar",
+    response_model=SandboxConfirmResponse,
+)
+async def sandbox_confirmar_pago(
+    payment_intent_id: str,
+    payload: SandboxConfirmInput,
+    usuario_id: int = Depends(require_user_id),
+    session: AsyncSession = Depends(get_db_session),
+    service: PagoService = Depends(get_pago_service),
+) -> SandboxConfirmResponse:
+    return await service.confirmar_sandbox(
+        session, payment_intent_id, usuario_id, payload.resultado
+    )
 
 
 @router.get("/pagos/{payment_intent_id}", response_model=PagoEstadoResponse)
