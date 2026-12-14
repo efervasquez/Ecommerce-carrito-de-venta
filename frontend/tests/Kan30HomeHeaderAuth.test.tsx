@@ -226,7 +226,9 @@ describe('KAN-30 [SV2-B2] Bloque 2 — Home comercial, Header + CartDrawer, Foot
       }
 
       // Buscador directo de portada -> /catalogo?q=Paracetamol
-      const heroInput = screen.getByLabelText('Buscar medicamentos en portada') as HTMLInputElement;
+      const heroInput = screen.getByRole('searchbox', {
+        name: 'Buscar medicamentos en portada',
+      }) as HTMLInputElement;
       fireEvent.change(heroInput, { target: { value: 'Paracetamol' } });
       fireEvent.submit(heroInput.closest('form')!);
       expect(screen.getByTestId('current-location').textContent).toBe('/catalogo?q=Paracetamol');
@@ -370,7 +372,7 @@ describe('KAN-30 [SV2-B2] Bloque 2 — Home comercial, Header + CartDrawer, Foot
       fireEvent.click(openBtn);
 
       const dialog = screen.getByRole('dialog', { name: 'Mini-carrito' });
-      expect(within(dialog).getByText(/Tu carrito está vacío/i)).not.toBeNull();
+      expect(await within(dialog).findByText(/Tu carrito está vacío/i)).not.toBeNull();
       expect(within(dialog).queryByRole('link', { name: 'Ir a pagar' })).toBeNull();
     });
 
