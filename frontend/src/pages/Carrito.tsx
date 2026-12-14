@@ -1,8 +1,15 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { ArrowLeft, Minus, Plus, Trash2 } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { LeerReceta } from '../components/LeerReceta';
-import { PRODUCT_PLACEHOLDER_URL } from '../components/ui';
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  PRODUCT_PLACEHOLDER_URL,
+} from '../components/ui';
 import { PageMain } from '../layouts/ShellContext';
 import {
   CartItem,
@@ -12,106 +19,274 @@ import {
   getCart,
   updateCartItem,
 } from '../services/cart';
+import { useAuthStore } from '../store/useAuthStore';
+import styles from './Carrito.module.css';
 
 export const Carrito: React.FC = () => {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const accessToken = useAuthStore((state) => state.accessToken);
   const cartQuery = useQuery({ queryKey: ['carrito'], queryFn: getCart });
-  const [message, setMessage] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const isAuthenticated = Boolean(accessToken || localStorage.getItem('access_token'));
 
   const updateMutation = useMutation({
     mutationFn: ({ productId, quantity }: { productId: number; quantity: number }) =>
       updateCartItem(productId, quantity),
-    onSuccess: (data: CartResponse) => queryClient.setQueryData(['carrito'], data),
-    onError: (error: Error) => setMessage(error.message),
+    onSuccess: (data: CartResponse) => {
+      queryClient.setQueryData(['carrito'], data);
+      setErrorMessage(null);
+    },
+    onError: (error: Error) => {
+      setStatusMessage(null);
+      setErrorMessage(error.message);
+    },
   });
+
   const deleteMutation = useMutation({
     mutationFn: (productId: number) => deleteCartItem(productId),
-    onSuccess: (data: CartResponse) => queryClient.setQueryData(['carrito'], data),
-    onError: (error: Error) => setMessage(error.message),
+    onSuccess: (data: CartResponse) => {
+      queryClient.setQueryData(['carrito'], data);
+      setErrorMessage(null);
+    },
+    onError: (error: Error) => {
+      setStatusMessage(null);
+      setErrorMessage(error.message);
+    },
   });
+
   const checkoutMutation = useMutation({
     mutationFn: checkoutCart,
     onSuccess: (data) => {
       queryClient.setQueryData<CartResponse>(['carrito'], (current) =>
         current ? { ...current, reserva_expira_en: data.reserva_expira_en } : current,
       );
-      setMessage(`${data.message} Reserva expira en ${formatDate(data.reserva_expira_en)}.`);
+      setErrorMessage(null);
+      setStatusMessage(`${data.message} Reserva expira en ${formatDate(data.reserva_expira_en)}.`);
+      navigate('/login?next=/checkout');
     },
-    onError: (error: Error) => setMessage(error.message),
+    onError: (error: Error) => {
+      setStatusMessage(null);
+      setErrorMessage(error.message);
+    },
   });
 
-  if (cartQuery.isLoading) return <p role="status" style={styles.status}>Cargando carrito...</p>;
-  if (cartQuery.isError) return <p role="alert" style={styles.error}>{cartQuery.error.message}</p>;
+  if (cartQuery.isLoading) {
+    return (
+      <PageMain className={styles.page}>
+        <p role="status" className={styles.status}>
+          Cargando carrito...
+        </p>
+      </PageMain>
+    );
+  }
+
+  if (cartQuery.isError) {
+    return (
+      <PageMain className={styles.page}>
+        <AlertBanner variant="error">{cartQuery.error.message}</AlertBanner>
+      </PageMain>
+    );
+  }
+
   const cart = cartQuery.data;
   if (!cart) return null;
 
-  const renderItem = (item: CartItem) => (
-    <article key={item.producto_id} style={styles.item}>
-      <img src={item.imagen_url ?? PRODUCT_PLACEHOLDER_URL} alt={item.nombre} style={styles.image} />
-      <div style={styles.itemContent}>
-        <Link to={`/catalogo/productos/${item.producto_id}`} style={styles.name}>{item.nombre}</Link>
-        <p style={styles.itemText}>{item.precio_final.toFixed(2)} PEN · Stock: {item.stock_disponible}</p>
-        {item.descuento_porcentaje > 0 && <p style={styles.offer}>{item.descuento_porcentaje}% DSCTO</p>}
-        <div style={styles.controls}>
-          <label htmlFor={`cantidad-${item.producto_id}`}>Cantidad</label>
-          <input
-            id={`cantidad-${item.producto_id}`}
-            type="number"
-            min="1"
-            max={item.stock_disponible}
-            value={item.cantidad}
-            onChange={(event) => {
-              const quantity = Number(event.target.value);
-              if (Number.isInteger(quantity) && quantity >= 1) {
-                updateMutation.mutate({ productId: item.producto_id, quantity });
-              }
-            }}
-            style={styles.quantity}
+  const totalItems = cart.items_oferta.length + cart.items_regulares.length;
+
+  // CTA único respetando PA-06 / DT-07.1:
+  // - Autenticado: va directo a /checkout sin invocar POST /api/v1/checkout.
+  // - Guest sin reserva: invoca POST /api/v1/checkout y redirige a /login?next=/checkout.
+  // - Guest con reserva activa: redirige directo a /login?next=/checkout sin re-invocar POST.
+  const handleContinueToPayment = () => {
+    setErrorMessage(null);
+    if (isAuthenticated) {
+      navigate('/checkout');
+      return;
+    }
+    if (cart.reserva_expira_en) {
+      navigate('/login?next=/checkout');
+      return;
+    }
+    checkoutMutation.mutate();
+  };
+
+  const renderItem = (item: CartItem) => {
+    const canDecrement = item.cantidad > 1 && !updateMutation.isPending;
+    const canIncrement = item.cantidad < item.stock_disponible && !updateMutation.isPending;
+
+    return (
+      <Card key={item.producto_id} as="article" className={styles.itemCard}>
+        <div className={styles.imageFrame}>
+          <img
+            src={item.imagen_url ?? PRODUCT_PLACEHOLDER_URL}
+            alt={item.nombre}
+            className={styles.image}
           />
-          <button type="button" onClick={() => deleteMutation.mutate(item.producto_id)} style={styles.deleteButton}>
-            Eliminar
-          </button>
         </div>
-        <p style={styles.subtotal}>Subtotal: {item.subtotal.toFixed(2)} PEN</p>
-      </div>
-    </article>
-  );
+        <div className={styles.itemContent}>
+          <div className={styles.itemTopRow}>
+            <Link to={`/catalogo/productos/${item.producto_id}`} className={styles.itemName}>
+              {item.nombre}
+            </Link>
+            {item.descuento_porcentaje > 0 && (
+              <Badge variant="oferta">{item.descuento_porcentaje}% DSCTO</Badge>
+            )}
+          </div>
+
+          <p className={`${styles.priceMeta} tabular-nums`}>
+            {item.descuento_porcentaje > 0 && (
+              <del className={styles.regularPrice}>S/ {item.precio_regular.toFixed(2)}</del>
+            )}
+            <span className={styles.unitPrice}>S/ {item.precio_final.toFixed(2)}</span>
+            <span>· Stock: {item.stock_disponible}</span>
+          </p>
+
+          <div className={styles.controls}>
+            <label htmlFor={`cantidad-${item.producto_id}`} className={styles.quantityLabel}>
+              Cantidad
+            </label>
+            <button
+              type="button"
+              aria-label={`Disminuir cantidad de ${item.nombre}`}
+              disabled={!canDecrement}
+              onClick={() =>
+                updateMutation.mutate({
+                  productId: item.producto_id,
+                  quantity: item.cantidad - 1,
+                })
+              }
+              className={styles.stepperButton}
+            >
+              <Minus size={16} strokeWidth={1.75} aria-hidden={true} />
+            </button>
+            <input
+              id={`cantidad-${item.producto_id}`}
+              type="number"
+              min="1"
+              max={item.stock_disponible}
+              value={item.cantidad}
+              onChange={(event) => {
+                const quantity = Number(event.target.value);
+                if (Number.isInteger(quantity) && quantity >= 1) {
+                  updateMutation.mutate({ productId: item.producto_id, quantity });
+                }
+              }}
+              className={`${styles.quantityInput} tabular-nums`}
+            />
+            <button
+              type="button"
+              aria-label={`Aumentar cantidad de ${item.nombre}`}
+              disabled={!canIncrement}
+              onClick={() =>
+                updateMutation.mutate({
+                  productId: item.producto_id,
+                  quantity: item.cantidad + 1,
+                })
+              }
+              className={styles.stepperButton}
+            >
+              <Plus size={16} strokeWidth={1.75} aria-hidden={true} />
+            </button>
+            <Button
+              type="button"
+              variant="danger-subtle"
+              disabled={deleteMutation.isPending}
+              onClick={() => deleteMutation.mutate(item.producto_id)}
+            >
+              <Trash2 size={16} strokeWidth={1.75} aria-hidden={true} />
+              Eliminar
+            </Button>
+          </div>
+
+          <p className={`${styles.subtotal} tabular-nums`}>
+            Subtotal: S/ {item.subtotal.toFixed(2)}
+          </p>
+        </div>
+      </Card>
+    );
+  };
 
   return (
-    <PageMain style={styles.page}>
-      <header style={styles.header}>
-        <h1 style={styles.title}>Carrito</h1>
-        <Link to="/catalogo" style={styles.link}>Seguir comprando</Link>
+    <PageMain className={styles.page}>
+      <header className={styles.header}>
+        <h1 className={styles.title}>Carrito</h1>
+        <Link to="/catalogo" className={styles.continueLink}>
+          <ArrowLeft size={16} strokeWidth={1.75} aria-hidden={true} />
+          Seguir comprando
+        </Link>
       </header>
+
       <LeerReceta />
-      {message && <p role="status" style={styles.message}>{message}</p>}
+
+      {errorMessage && <AlertBanner variant="error">{errorMessage}</AlertBanner>}
+      {statusMessage && <AlertBanner variant="success">{statusMessage}</AlertBanner>}
       {cart.reserva_expira_en && (
-        <p role="status" style={styles.expiration}>Reserva expira en {formatDate(cart.reserva_expira_en)}</p>
+        <AlertBanner variant="warning" role="status">
+          Reserva expira en {formatDate(cart.reserva_expira_en)}
+        </AlertBanner>
       )}
 
-      <section aria-labelledby="ofertas-title">
-        <h2 id="ofertas-title">Productos en Oferta</h2>
-        {cart.items_oferta.length === 0 ? <p>No hay productos en oferta.</p> : cart.items_oferta.map(renderItem)}
-      </section>
-      <section aria-labelledby="regulares-title">
-        <h2 id="regulares-title">Productos regulares</h2>
-        {cart.items_regulares.length === 0 ? <p>No hay productos regulares.</p> : cart.items_regulares.map(renderItem)}
-      </section>
+      <div className={styles.layout}>
+        <div className={styles.itemsColumn}>
+          {/* Orden prioritario obligatorio RF-03.3: Ofertas siempre primero */}
+          <section aria-labelledby="ofertas-title" className={styles.offersSection}>
+            <h2 id="ofertas-title" className={styles.sectionTitle}>
+              Productos en Oferta
+            </h2>
+            {cart.items_oferta.length === 0 ? (
+              <p className={styles.emptyText}>No hay productos en oferta.</p>
+            ) : (
+              cart.items_oferta.map(renderItem)
+            )}
+          </section>
 
-      <aside style={styles.summary} aria-label="Resumen del carrito">
-        <p>Subtotal: <strong>{cart.subtotal.toFixed(2)} PEN</strong></p>
-        <p>Ahorro total: <strong>{cart.ahorro_total.toFixed(2)} PEN</strong></p>
-        <p>Total: <strong>{cart.total.toFixed(2)} PEN</strong></p>
-        <button
-          type="button"
-          disabled={cart.items_oferta.length + cart.items_regulares.length === 0 || checkoutMutation.isPending}
-          onClick={() => checkoutMutation.mutate()}
-          style={styles.checkout}
-        >
-          Reservar y continuar
-        </button>
-        <Link to="/checkout" style={styles.link}>Continuar al pago</Link>
-      </aside>
+          <section aria-labelledby="regulares-title" className={styles.regularSection}>
+            <h2 id="regulares-title" className={styles.sectionTitle}>
+              Productos regulares
+            </h2>
+            {cart.items_regulares.length === 0 ? (
+              <p className={styles.emptyText}>No hay productos regulares.</p>
+            ) : (
+              cart.items_regulares.map(renderItem)
+            )}
+          </section>
+        </div>
+
+        <aside aria-label="Resumen del carrito" className={styles.summaryAside}>
+          <Card className={styles.summaryCard}>
+            <h2 className={styles.summaryTitle}>Resumen</h2>
+            <p className={`${styles.summaryRow} tabular-nums`}>
+              <span>Subtotal:</span>
+              <strong>S/ {cart.subtotal.toFixed(2)}</strong>
+            </p>
+            <p className={`${styles.summaryRow} tabular-nums`}>
+              <span>Ahorro total:</span>
+              <strong className={styles.savingsValue}>S/ {cart.ahorro_total.toFixed(2)}</strong>
+            </p>
+            <p className={`${styles.summaryTotal} tabular-nums`}>
+              <span>Total:</span>
+              <strong>S/ {cart.total.toFixed(2)}</strong>
+            </p>
+            <Button
+              type="button"
+              disabled={totalItems === 0 || checkoutMutation.isPending}
+              onClick={handleContinueToPayment}
+              className={styles.checkoutButton}
+            >
+              Continuar al pago
+            </Button>
+            {!isAuthenticated && (
+              <p className={styles.guestNote}>
+                Al continuar como invitado reservaremos tu stock por 24 horas antes de iniciar
+                sesión.
+              </p>
+            )}
+          </Card>
+        </aside>
+      </div>
     </PageMain>
   );
 };
@@ -119,28 +294,5 @@ export const Carrito: React.FC = () => {
 function formatDate(value: string): string {
   return new Date(value).toLocaleString();
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  page: { minHeight: '100vh', background: '#f8fafc', padding: '1rem', fontFamily: 'system-ui, -apple-system, sans-serif' },
-  header: { maxWidth: 900, margin: '0 auto 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' },
-  title: { color: '#1e293b' },
-  link: { color: '#2563eb', fontWeight: 600 },
-  item: { maxWidth: 900, margin: '0.75rem auto', padding: '1rem', display: 'flex', gap: '1rem', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8 },
-  image: { width: 110, height: 85, objectFit: 'cover', borderRadius: 6, background: '#f1f5f9' },
-  itemContent: { flex: 1 },
-  name: { color: '#1e293b', fontWeight: 700, textDecoration: 'none' },
-  itemText: { color: '#64748b' },
-  offer: { color: '#b45309', fontWeight: 700 },
-  controls: { display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' },
-  quantity: { width: 70, padding: '0.4rem', border: '1px solid #cbd5e1', borderRadius: 4 },
-  deleteButton: { padding: '0.45rem 0.7rem', border: 0, borderRadius: 4, background: '#fee2e2', color: '#b91c1c', fontWeight: 600 },
-  subtotal: { fontWeight: 700 },
-  summary: { maxWidth: 900, margin: '1rem auto', padding: '1rem', background: '#fff', border: '1px solid #cbd5e1', borderRadius: 8 },
-  checkout: { padding: '0.7rem 1rem', border: 0, borderRadius: 5, background: '#0f766e', color: '#fff', fontWeight: 700 },
-  expiration: { maxWidth: 900, margin: '0 auto', color: '#b45309', fontWeight: 700 },
-  message: { maxWidth: 900, margin: '0 auto', padding: '0.65rem', background: '#ecfdf5', color: '#047857', borderRadius: 5 },
-  error: { padding: '1rem', color: '#b91c1c' },
-  status: { padding: '2rem', color: '#475569' },
-};
 
 export default Carrito;

@@ -2,17 +2,21 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { loadStripe } from '@stripe/stripe-js';
 import { CardElement, Elements, useElements, useStripe } from '@stripe/react-stripe-js';
+import { ArrowLeft, CheckCircle2, CreditCard, Lock } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { AlertBanner, Badge, Button, Card } from '../components/ui';
 import { PageMain } from '../layouts/ShellContext';
-import { getCart } from '../services/cart';
+import { CartItem, getCart } from '../services/cart';
 import {
   createDireccion,
   getDirecciones,
   getPagoEstado,
   getZonas,
   iniciarCheckout,
+  PagosApiError,
   PedidoResumen,
 } from '../services/pagos';
+import styles from './Checkout.module.css';
 
 const MSG_INSUFFICIENT =
   'Su pago fue rechazado por saldo insuficiente. Por favor intente con otra tarjeta';
@@ -24,16 +28,24 @@ const stripePromise = loadStripe(
 
 const esperar = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function isStripeSandboxMode(): boolean {
+  const mode = import.meta.env.VITE_STRIPE_MODE;
+  const key = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || 'pk_test_placeholder';
+  if (mode === 'live') return false;
+  if (key.startsWith('pk_live_')) return false;
+  return true;
+}
+
 interface FormProps {
   total: number;
-  nombreProducto: string | null;
+  items: CartItem[];
   recargarCarrito: () => void;
   onConfirmado: (pedido: PedidoResumen) => void;
 }
 
 const CheckoutForm: React.FC<FormProps> = ({
   total,
-  nombreProducto,
+  items,
   recargarCarrito,
   onConfirmado,
 }) => {
@@ -50,6 +62,8 @@ const CheckoutForm: React.FC<FormProps> = ({
   const [estado, setEstado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const showSandboxBadge = isStripeSandboxMode();
+
   const pagar = async () => {
     setError(null);
     setEstado('Procesando pago...');
@@ -58,7 +72,7 @@ const CheckoutForm: React.FC<FormProps> = ({
       if (metodo === 'delivery' && nuevaDireccion) {
         const zona = zonaId ?? zonasQuery.data?.[0]?.id;
         if (!zona || !linea1 || !telefono) {
-          setError('Debe completar la dirección de entrega.');
+          setError('Debe completar los datos requeridos.');
           setEstado(null);
           return;
         }
@@ -69,6 +83,7 @@ const CheckoutForm: React.FC<FormProps> = ({
         });
         idDireccion = creada.id;
       }
+
       const checkout = await iniciarCheckout({
         metodo_entrega: metodo,
         ...(metodo === 'delivery' && idDireccion ? { direccion_id: idDireccion } : {}),
@@ -109,7 +124,11 @@ const CheckoutForm: React.FC<FormProps> = ({
       setError(MSG_OTHER);
       setEstado(null);
     } catch (err) {
-      setError(err instanceof Error && err.message ? MSG_OTHER : MSG_OTHER);
+      if (err instanceof PagosApiError && (err.status === 429 || err.status === 409)) {
+        setError(err.detail);
+      } else {
+        setError(MSG_OTHER);
+      }
       setEstado(null);
       recargarCarrito();
     }
@@ -119,85 +138,197 @@ const CheckoutForm: React.FC<FormProps> = ({
   const direcciones = direccionesQuery.data ?? [];
 
   return (
-    <section>
-      <h1>Finalizar compra</h1>
-      {nombreProducto && <p aria-label="producto carrito">{nombreProducto}</p>}
-      <p aria-label="total">Total: S/ {total.toFixed(2)}</p>
-
-      <fieldset>
-        <legend>Entrega</legend>
-        <label>
-          <input
-            type="radio"
-            name="metodo"
-            checked={metodo === 'retiro'}
-            onChange={() => setMetodo('retiro')}
-          />
-          En botica
-        </label>
-        <label>
-          <input
-            type="radio"
-            name="metodo"
-            checked={metodo === 'delivery'}
-            onChange={() => setMetodo('delivery')}
-          />
-          A domicilio
-        </label>
-      </fieldset>
-
-      {metodo === 'delivery' && (
-        <div>
-          <label htmlFor="zona">Zona</label>
-          <select id="zona" value={zonaId ?? ''} onChange={(e) => setZonaId(Number(e.target.value))}>
-            <option value="">Seleccione una zona</option>
-            {zonas.map((zona) => (
-              <option key={zona.id} value={zona.id}>
-                {zona.nombre} - {zona.distrito}
-              </option>
-            ))}
-          </select>
-          <label htmlFor="direccion">Dirección existente</label>
-          <select
-            id="direccion"
-            value={direccionId ?? ''}
-            onChange={(e) => setDireccionId(Number(e.target.value))}
-          >
-            <option value="">Seleccione una dirección</option>
-            {direcciones.map((direccion) => (
-              <option key={direccion.id} value={direccion.id}>
-                {direccion.direccion_linea1}
-              </option>
-            ))}
-          </select>
-          <label>
-            <input
-              type="checkbox"
-              checked={nuevaDireccion}
-              onChange={(e) => setNuevaDireccion(e.target.checked)}
-            />
-            Nueva dirección
-          </label>
-          {nuevaDireccion && (
-            <div>
-              <label htmlFor="linea1">Dirección</label>
-              <input id="linea1" value={linea1} onChange={(e) => setLinea1(e.target.value)} />
-              <label htmlFor="telefono">Teléfono de contacto</label>
-              <input id="telefono" value={telefono} onChange={(e) => setTelefono(e.target.value)} />
-            </div>
-          )}
-        </div>
-      )}
-
-      <div aria-label="Tarjeta">
-        <CardElement />
+    <section className={styles.page}>
+      <div className={styles.headerRow}>
+        <h1 className={styles.title}>Finalizar compra</h1>
+        {showSandboxBadge && <Badge variant="warning">Modo Pruebas</Badge>}
       </div>
-      {estado && <p role="status">{estado}</p>}
-      {error && <p role="alert">{error}</p>}
-      <button type="button" onClick={pagar} disabled={Boolean(estado)}>
-        Pagar ahora
-      </button>
-      <Link to="/carrito">Volver al carrito</Link>
+
+      <div className={styles.layout}>
+        <div className={styles.mainColumn}>
+          <Card className={styles.sectionCard}>
+            <fieldset className={styles.fieldset}>
+              <legend className={styles.legend}>Entrega</legend>
+              <div className={styles.radioGroup}>
+                <label
+                  className={[
+                    styles.radioOption,
+                    metodo === 'retiro' ? styles.radioOptionSelected : undefined,
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                >
+                  <input
+                    type="radio"
+                    name="metodo"
+                    checked={metodo === 'retiro'}
+                    onChange={() => setMetodo('retiro')}
+                  />
+                  En botica
+                </label>
+                <label
+                  className={[
+                    styles.radioOption,
+                    metodo === 'delivery' ? styles.radioOptionSelected : undefined,
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                >
+                  <input
+                    type="radio"
+                    name="metodo"
+                    checked={metodo === 'delivery'}
+                    onChange={() => setMetodo('delivery')}
+                  />
+                  A domicilio
+                </label>
+              </div>
+            </fieldset>
+
+            {metodo === 'delivery' && (
+              <div className={styles.deliveryFields}>
+                <div className={styles.fieldGroup}>
+                  <label htmlFor="zona" className={styles.fieldLabel}>
+                    Zona
+                  </label>
+                  <select
+                    id="zona"
+                    value={zonaId ?? ''}
+                    onChange={(e) => setZonaId(Number(e.target.value))}
+                    className={styles.select}
+                  >
+                    <option value="">Seleccione una zona</option>
+                    {zonas.map((zona) => (
+                      <option key={zona.id} value={zona.id}>
+                        {zona.nombre} - {zona.distrito}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className={styles.fieldGroup}>
+                  <label htmlFor="direccion" className={styles.fieldLabel}>
+                    Dirección existente
+                  </label>
+                  <select
+                    id="direccion"
+                    value={direccionId ?? ''}
+                    onChange={(e) => setDireccionId(Number(e.target.value))}
+                    className={styles.select}
+                  >
+                    <option value="">Seleccione una dirección</option>
+                    {direcciones.map((direccion) => (
+                      <option key={direccion.id} value={direccion.id}>
+                        {direccion.direccion_linea1}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <label className={styles.checkboxLabel}>
+                  <input
+                    type="checkbox"
+                    checked={nuevaDireccion}
+                    onChange={(e) => setNuevaDireccion(e.target.checked)}
+                  />
+                  Nueva dirección
+                </label>
+
+                {nuevaDireccion && (
+                  <div className={styles.newAddressBox}>
+                    <div className={styles.fieldGroup}>
+                      <label htmlFor="linea1" className={styles.fieldLabel}>
+                        Dirección
+                      </label>
+                      <input
+                        id="linea1"
+                        value={linea1}
+                        onChange={(e) => setLinea1(e.target.value)}
+                        className={styles.textInput}
+                      />
+                    </div>
+                    <div className={styles.fieldGroup}>
+                      <label htmlFor="telefono" className={styles.fieldLabel}>
+                        Teléfono de contacto
+                      </label>
+                      <input
+                        id="telefono"
+                        value={telefono}
+                        onChange={(e) => setTelefono(e.target.value)}
+                        className={styles.textInput}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+
+          <Card className={styles.sectionCard}>
+            <h2 className={styles.sectionHeading}>
+              <CreditCard size={20} strokeWidth={1.75} aria-hidden={true} />
+              Pago con tarjeta
+            </h2>
+
+            <div aria-label="Tarjeta" className={styles.cardElementBox}>
+              <CardElement />
+            </div>
+
+            <p className={styles.stripeHint}>
+              <Lock size={14} strokeWidth={1.75} aria-hidden={true} />
+              Datos procesados de forma cifrada por Stripe.
+            </p>
+
+            {estado && <AlertBanner variant="info" role="status">{estado}</AlertBanner>}
+            {error && <AlertBanner variant="error">{error}</AlertBanner>}
+
+            <div className={styles.actions}>
+              <Button
+                type="button"
+                onClick={pagar}
+                disabled={Boolean(estado)}
+                className={styles.payButton}
+              >
+                Pagar ahora
+              </Button>
+              <Link to="/carrito" className={styles.backLink}>
+                <ArrowLeft size={16} strokeWidth={1.75} aria-hidden={true} />
+                Volver al carrito
+              </Link>
+            </div>
+          </Card>
+        </div>
+
+        <aside className={styles.summaryColumn} aria-label="Resumen del pedido">
+          <Card className={styles.sectionCard}>
+            <h2 className={styles.sectionHeading}>Resumen del pedido</h2>
+
+            {items.length > 0 && (
+              <ul className={styles.itemsList}>
+                {items.map((item) => (
+                  <li key={item.producto_id} className={styles.itemRow}>
+                    <span aria-label="producto carrito" className={styles.itemName}>
+                      {item.nombre}
+                    </span>
+                    <span className={`${styles.itemMeta} tabular-nums`}>
+                      x {item.cantidad} · S/ {item.subtotal.toFixed(2)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <p aria-label="total" className={`${styles.totalText} tabular-nums`}>
+              Total: S/ {total.toFixed(2)}
+            </p>
+
+            <p className={styles.policyNote}>
+              Tu reserva de stock se mantiene vigente por 24 horas. Las compras confirmadas no
+              admiten reembolsos de dinero; solo reposición física por mal estado.
+            </p>
+          </Card>
+        </aside>
+      </div>
     </section>
   );
 };
@@ -205,28 +336,52 @@ const CheckoutForm: React.FC<FormProps> = ({
 export const Checkout: React.FC = () => {
   const cartQuery = useQuery({ queryKey: ['carrito'], queryFn: getCart });
   const [confirmado, setConfirmado] = useState<PedidoResumen | null>(null);
-  if (cartQuery.isLoading) return <p role="status">Cargando carrito...</p>;
-  const items = [...(cartQuery.data?.items_oferta ?? []), ...(cartQuery.data?.items_regulares ?? [])];
-  const nombreProducto = items[0]?.nombre ?? null;
+
+  if (cartQuery.isLoading) {
+    return (
+      <PageMain className={styles.page}>
+        <p role="status" className={styles.status}>
+          Cargando carrito...
+        </p>
+      </PageMain>
+    );
+  }
+
+  const items = [
+    ...(cartQuery.data?.items_oferta ?? []),
+    ...(cartQuery.data?.items_regulares ?? []),
+  ];
   const total = cartQuery.data?.total ?? 0;
 
   if (confirmado) {
     return (
-      <PageMain>
-        <h1>¡Pago confirmado!</h1>
-        <p>{`#${confirmado.numero}`}</p>
-        <p>{`S/ ${confirmado.monto.toFixed(2)}`}</p>
-        <Link to={`/pedidos/${confirmado.numero}`}>Ver detalle del pedido</Link>
+      <PageMain className={styles.page}>
+        <Card as="section" className={styles.confirmedCard}>
+          <Badge
+            variant="registrado"
+            icon={<CheckCircle2 size={14} strokeWidth={1.75} aria-hidden={true} />}
+          >
+            {confirmado.estado || 'Registrado'}
+          </Badge>
+          <h1 className={styles.title}>¡Pago confirmado!</h1>
+          <p className={styles.orderCode}>{`#${confirmado.numero}`}</p>
+          <p className={`${styles.confirmedAmount} tabular-nums`}>
+            {`S/ ${confirmado.monto.toFixed(2)}`}
+          </p>
+          <Link to={`/pedidos/${confirmado.numero}`} className={styles.detailLink}>
+            Ver detalle del pedido
+          </Link>
+        </Card>
       </PageMain>
     );
   }
 
   return (
-    <PageMain>
+    <PageMain className={styles.page}>
       <Elements stripe={stripePromise}>
         <CheckoutForm
           total={total}
-          nombreProducto={nombreProducto}
+          items={items}
           recargarCarrito={() => cartQuery.refetch()}
           onConfirmado={setConfirmado}
         />

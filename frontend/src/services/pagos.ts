@@ -58,6 +58,18 @@ export interface Pedido {
   entrega: string;
 }
 
+export class PagosApiError extends Error {
+  status: number;
+  detail: string;
+
+  constructor(status: number, detail: string) {
+    super(detail);
+    this.name = 'PagosApiError';
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
 function headers(): HeadersInit {
@@ -70,16 +82,24 @@ function headers(): HeadersInit {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
+    credentials: 'include',
     ...init,
     headers: { ...headers(), ...(init?.headers ?? {}) },
   });
-  const body = (await response.json()) as T | { detail?: string };
+
+  let body: unknown = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+
   if (!response.ok) {
     const detail =
-      body && typeof body === 'object' && 'detail' in body && body.detail
-        ? String(body.detail)
+      body && typeof body === 'object' && 'detail' in body && (body as { detail?: unknown }).detail
+        ? String((body as { detail: unknown }).detail)
         : 'No se pudo completar la solicitud.';
-    throw new Error(detail);
+    throw new PagosApiError(response.status, detail);
   }
   return body as T;
 }
