@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { AlertTriangle, Plus, Search } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { AlertBanner, Badge, Button, Card, DataTable } from '../components/ui';
 import { PageMain } from '../layouts/ShellContext';
+import styles from './BackofficeInventario.module.css';
 
 export interface ProductoListado {
   id: number;
@@ -147,8 +150,11 @@ export function ajustarStock(
 
 export const BackofficeInventario: React.FC = () => {
   const queryClient = useQueryClient();
-  const [q, setQ] = useState('');
-  const [qAplicado, setQAplicado] = useState('');
+  const [searchParams] = useSearchParams();
+  const initialQuery = searchParams.get('q') ?? '';
+  const [q, setQ] = useState(initialQuery);
+  const [qAplicado, setQAplicado] = useState(initialQuery.trim());
+  const [soloStockBajo, setSoloStockBajo] = useState(false);
   const [ediciones, setEdiciones] = useState<Record<number, string>>({});
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -180,6 +186,10 @@ export const BackofficeInventario: React.FC = () => {
   });
 
   const items: ProductoListado[] = listaQuery.data?.items ?? [];
+  const visibleItems = useMemo(
+    () => (soloStockBajo ? items.filter((item) => item.stock_disponible < 6) : items),
+    [items, soloStockBajo],
+  );
 
   const aplicarBusqueda = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -187,119 +197,156 @@ export const BackofficeInventario: React.FC = () => {
   };
 
   return (
-    <PageMain style={styles.page}>
-      <header style={styles.header}>
-        <h1 style={styles.title}>Inventario</h1>
-        <Link to="/backoffice/inventario/nuevo" style={styles.link}>
+    <PageMain className={styles.page}>
+      <header className={styles.header}>
+        <div className={styles.titleGroup}>
+          <h1 className={styles.title}>Inventario</h1>
+        </div>
+        <Link to="/backoffice/inventario/nuevo" className={styles.newProductLink}>
+          <Plus size={18} strokeWidth={1.75} aria-hidden={true} />
           Registrar nuevo producto
         </Link>
       </header>
 
-      <form onSubmit={aplicarBusqueda} style={styles.card}>
-        <div style={styles.filters}>
-          <label htmlFor="buscar-inventario" style={styles.label}>
-            Buscar por nombre o componente
-          </label>
-          <input
-            id="buscar-inventario"
-            name="q"
-            type="text"
-            value={q}
-            onChange={(event) => setQ(event.target.value)}
-            placeholder="Nombre o componente"
-            style={styles.input}
-          />
-          <button type="submit" style={styles.primary}>
-            Buscar
-          </button>
-        </div>
-      </form>
+      <p className={styles.contingencyBanner}>
+        Modo contingencia local: los cambios se escriben directo en MySQL y se reflejan de
+        inmediato en catálogo y carrito.
+      </p>
 
-      {mensaje && (
-        <p role="status" style={styles.message}>
-          {mensaje}
-        </p>
-      )}
-      {error && (
-        <p role="alert" style={styles.error}>
-          {error}
-        </p>
-      )}
+      <Card as="section" className={styles.filtersCard}>
+        <form onSubmit={aplicarBusqueda} className={styles.filtersForm}>
+          <div className={styles.searchField}>
+            <label htmlFor="buscar-inventario" className={styles.label}>
+              Buscar por nombre o componente
+            </label>
+            <input
+              id="buscar-inventario"
+              name="q"
+              type="text"
+              value={q}
+              onChange={(event) => setQ(event.target.value)}
+              placeholder="Nombre o componente"
+              className={styles.input}
+            />
+          </div>
+
+          <Button type="submit">
+            <Search size={16} strokeWidth={1.75} aria-hidden={true} />
+            Buscar
+          </Button>
+
+          <label htmlFor="solo-stock-bajo" className={styles.checkboxLabel}>
+            <input
+              id="solo-stock-bajo"
+              type="checkbox"
+              checked={soloStockBajo}
+              onChange={(event) => setSoloStockBajo(event.target.checked)}
+            />
+            Solo stock bajo (&lt; 6)
+          </label>
+        </form>
+      </Card>
+
+      {mensaje && <AlertBanner variant="success">{mensaje}</AlertBanner>}
+      {error && <AlertBanner variant="error">{error}</AlertBanner>}
 
       {listaQuery.isLoading && <p role="status">Cargando inventario...</p>}
       {listaQuery.isError && (
-        <p role="alert" style={styles.error}>
-          {(listaQuery.error as Error).message}
-        </p>
+        <AlertBanner variant="error">{(listaQuery.error as Error).message}</AlertBanner>
       )}
-      {!listaQuery.isLoading && !listaQuery.isError && items.length === 0 && (
-        <p>No hay productos para el filtro seleccionado.</p>
+      {!listaQuery.isLoading && !listaQuery.isError && visibleItems.length === 0 && (
+        <Card as="section">
+          <p className={styles.emptyText}>No hay productos para el filtro seleccionado.</p>
+        </Card>
       )}
 
-      {items.length > 0 && (
-        <section style={styles.card}>
-          <p style={styles.total}>Total de productos: {listaQuery.data?.total ?? items.length}</p>
-          <table style={styles.table}>
+      {visibleItems.length > 0 && (
+        <Card as="section" className={styles.tableCard}>
+          <p className={`${styles.total} tabular-nums`}>
+            Total de productos: {soloStockBajo ? visibleItems.length : (listaQuery.data?.total ?? visibleItems.length)}
+          </p>
+          <DataTable>
             <thead>
               <tr>
-                <th style={styles.th}>Producto</th>
-                <th style={styles.th}>Componentes</th>
-                <th style={styles.th}>Precio</th>
-                <th style={styles.th}>Descuento</th>
-                <th style={styles.th}>Disponible</th>
-                <th style={styles.th}>Reservado</th>
-                <th style={styles.th}>Precios bajos</th>
-                <th style={styles.th}>Receta</th>
-                <th style={styles.th}>Ajuste de stock</th>
-                <th style={styles.th}>Acciones</th>
+                <th scope="col">Producto</th>
+                <th scope="col">Componentes</th>
+                <th scope="col">Precio</th>
+                <th scope="col">Descuento</th>
+                <th scope="col">Disponible</th>
+                <th scope="col">Reservado</th>
+                <th scope="col">Precios bajos</th>
+                <th scope="col">Receta</th>
+                <th scope="col">Ajuste de stock</th>
+                <th scope="col">Acciones</th>
               </tr>
             </thead>
             <tbody>
-              {items.map((item) => {
-                const valor =
-                  ediciones[item.id] ?? String(item.stock_disponible);
+              {visibleItems.map((item) => {
+                const valor = ediciones[item.id] ?? String(item.stock_disponible);
+                const stockBajo = item.stock_disponible < 6;
                 return (
                   <tr key={item.id}>
-                    <td style={styles.td}>{item.nombre}</td>
-                    <td style={styles.td}>{item.componentes}</td>
-                    <td style={styles.td}>{item.precio_regular.toFixed(2)} PEN</td>
-                    <td style={styles.td}>{item.descuento_porcentaje.toFixed(2)}%</td>
-                    <td style={styles.td}>{item.stock_disponible}</td>
-                    <td style={styles.td}>{item.stock_reservado}</td>
-                    <td style={styles.td}>{item.precios_bajos ? 'Sí' : 'No'}</td>
-                    <td style={styles.td}>{item.requiere_receta ? 'Sí' : 'No'}</td>
-                    <td style={styles.td}>
-                      <input
-                        type="number"
-                        min="0"
-                        step="1"
-                        aria-label={`Stock disponible de ${item.nombre}`}
-                        name={`stock-${item.id}`}
-                        value={valor}
-                        onChange={(event) =>
-                          setEdiciones((actual) => ({
-                            ...actual,
-                            [item.id]: event.target.value,
-                          }))
-                        }
-                        style={styles.stockInput}
-                      />
-                      <button
-                        type="button"
-                        aria-label={`Guardar stock de ${item.nombre}`}
-                        onClick={() =>
-                          stockMutation.mutate({ id: item.id, value: valor })
-                        }
-                        disabled={stockMutation.isPending}
-                        style={styles.secondary}
-                      >
-                        Guardar
-                      </button>
+                    <td>{item.nombre}</td>
+                    <td>{item.componentes}</td>
+                    <td className="tabular-nums">{item.precio_regular.toFixed(2)} PEN</td>
+                    <td className="tabular-nums">{item.descuento_porcentaje.toFixed(2)}%</td>
+                    <td className="tabular-nums">
+                      {stockBajo ? (
+                        <Badge
+                          variant="stock-bajo"
+                          icon={<AlertTriangle size={12} strokeWidth={1.75} aria-hidden={true} />}
+                        >
+                          {item.stock_disponible}
+                        </Badge>
+                      ) : (
+                        item.stock_disponible
+                      )}
                     </td>
-                    <td style={styles.td}>
+                    <td className="tabular-nums">{item.stock_reservado}</td>
+                    <td>
+                      {item.precios_bajos ? (
+                        <Badge variant="precios-bajos">Sí</Badge>
+                      ) : (
+                        'No'
+                      )}
+                    </td>
+                    <td>
+                      {item.requiere_receta ? <Badge variant="receta">Sí</Badge> : 'No'}
+                    </td>
+                    <td>
+                      <div className={styles.stockAdjust}>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          aria-label={`Stock disponible de ${item.nombre}`}
+                          name={`stock-${item.id}`}
+                          value={valor}
+                          onChange={(event) =>
+                            setEdiciones((actual) => ({
+                              ...actual,
+                              [item.id]: event.target.value,
+                            }))
+                          }
+                          className={`${styles.stockInput} tabular-nums`}
+                        />
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          aria-label={`Guardar stock de ${item.nombre}`}
+                          onClick={() =>
+                            stockMutation.mutate({ id: item.id, value: valor })
+                          }
+                          disabled={stockMutation.isPending}
+                        >
+                          Guardar
+                        </Button>
+                      </div>
+                    </td>
+                    <td>
                       <Link
                         to={`/backoffice/inventario/${item.id}/editar`}
-                        style={styles.link}
+                        className={styles.editLink}
                       >
                         Editar
                       </Link>
@@ -308,82 +355,11 @@ export const BackofficeInventario: React.FC = () => {
                 );
               })}
             </tbody>
-          </table>
-        </section>
+          </DataTable>
+        </Card>
       )}
     </PageMain>
   );
-};
-
-const styles: Record<string, React.CSSProperties> = {
-  page: {
-    minHeight: '100vh',
-    background: '#f8fafc',
-    padding: '1rem',
-    fontFamily: 'system-ui, -apple-system, sans-serif',
-  },
-  header: {
-    maxWidth: 1100,
-    margin: '0 auto 1rem',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: '0.75rem',
-  },
-  title: { color: '#1e293b' },
-  link: { color: '#2563eb' },
-  card: {
-    maxWidth: 1100,
-    margin: '0.75rem auto',
-    padding: '1rem',
-    background: '#fff',
-    border: '1px solid #e2e8f0',
-    borderRadius: 8,
-  },
-  filters: { display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' },
-  label: { fontWeight: 600, color: '#334155' },
-  input: { padding: '0.45rem', border: '1px solid #cbd5e1', borderRadius: 4 },
-  primary: {
-    padding: '0.55rem 0.9rem',
-    border: 0,
-    borderRadius: 5,
-    background: '#0f766e',
-    color: '#fff',
-    fontWeight: 700,
-  },
-  secondary: {
-    marginLeft: '0.4rem',
-    padding: '0.4rem 0.7rem',
-    border: '1px solid #cbd5e1',
-    borderRadius: 4,
-    background: '#f8fafc',
-    color: '#334155',
-  },
-  table: { width: '100%', borderCollapse: 'collapse' },
-  th: {
-    textAlign: 'left',
-    padding: '0.45rem',
-    borderBottom: '1px solid #e2e8f0',
-    color: '#475569',
-  },
-  td: { padding: '0.45rem', borderBottom: '1px solid #f1f5f9' },
-  stockInput: {
-    width: 80,
-    padding: '0.35rem',
-    border: '1px solid #cbd5e1',
-    borderRadius: 4,
-  },
-  total: { color: '#64748b', fontSize: '0.9rem' },
-  message: {
-    maxWidth: 1100,
-    margin: '0 auto 0.5rem',
-    padding: '0.6rem',
-    background: '#ecfdf5',
-    color: '#047857',
-    borderRadius: 5,
-  },
-  error: { color: '#b91c1c' },
 };
 
 export default BackofficeInventario;

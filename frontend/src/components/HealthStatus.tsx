@@ -1,6 +1,10 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Activity, Database, MessageSquare, RefreshCw } from 'lucide-react';
+import { AlertBanner, Badge, Button, Card } from './ui';
+import { PageMain } from '../layouts/ShellContext';
 import { fetchHealthStatus, HealthStatusResponse } from '../services/api';
+import styles from './HealthStatus.module.css';
 
 export const HealthStatus: React.FC = () => {
   const { data, error, isLoading, isError, refetch } = useQuery<HealthStatusResponse, Error>({
@@ -10,110 +14,84 @@ export const HealthStatus: React.FC = () => {
   });
 
   return (
-    <div
-      data-testid="health-status-container"
-      style={{
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        maxWidth: 480,
-        margin: '2rem auto',
-        padding: '1.5rem',
-        border: '1px solid #e2e8f0',
-        borderRadius: 8,
-        boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
-      }}
-    >
-      <h2 style={{ marginTop: 0, fontSize: '1.25rem', color: '#1e293b' }}>
-        Botica la Luz — Estado del Sistema
-      </h2>
+    <PageMain className={styles.page}>
+      <Card data-testid="health-status-container" className={styles.card}>
+        <div className={styles.header}>
+          <Activity size={22} strokeWidth={1.75} aria-hidden={true} />
+          <h2 className={styles.title}>Botica la Luz — Estado del Sistema</h2>
+        </div>
 
-      {isLoading && (
-        <p data-testid="health-loading" style={{ color: '#64748b' }}>
-          Consultando estado de servicios...
-        </p>
-      )}
+        {isLoading && (
+          <p data-testid="health-loading" role="status" className={styles.loading}>
+            Consultando estado de servicios...
+          </p>
+        )}
 
-      {isError && !data && (
-        <div
-          data-testid="health-error"
-          style={{
-            color: '#ef4444',
-            backgroundColor: '#fef2f2',
-            padding: '0.75rem',
-            borderRadius: 4,
-            marginBottom: '1rem',
-          }}
+        {isError && !data && (
+          <AlertBanner variant="error" data-testid="health-error">
+            Error al conectar con el backend: {error?.message}
+          </AlertBanner>
+        )}
+
+        {data && (
+          <div data-testid="health-data" className={styles.dataBlock}>
+            <div className={styles.globalRow}>
+              <span className={styles.globalLabel}>Estado Global:</span>
+              <Badge
+                data-testid="global-status"
+                variant={data.status === 'ok' ? 'success' : 'warning'}
+              >
+                {data.status === 'ok' ? 'Operativo' : 'Degradado'}
+              </Badge>
+            </div>
+
+            <div className={styles.services}>
+              <p className={styles.serviceRow}>
+                <span className={styles.serviceName}>
+                  <Database size={16} strokeWidth={1.75} aria-hidden={true} />
+                  <strong>MySQL:</strong>
+                </span>
+                <span
+                  data-testid="mysql-status"
+                  data-status={data.mysql}
+                  className={
+                    data.mysql === 'connected' ? styles.statusOk : styles.statusFail
+                  }
+                >
+                  {data.mysql === 'connected' ? 'Disponible' : 'No disponible'}
+                </span>
+              </p>
+              <p className={styles.serviceRow}>
+                <span className={styles.serviceName}>
+                  <MessageSquare size={16} strokeWidth={1.75} aria-hidden={true} />
+                  <strong>RabbitMQ:</strong>
+                </span>
+                <span
+                  data-testid="rabbitmq-status"
+                  data-status={data.rabbitmq}
+                  className={
+                    data.rabbitmq === 'connected' ? styles.statusOk : styles.statusFail
+                  }
+                >
+                  {data.rabbitmq === 'connected' ? 'Disponible' : 'No disponible'}
+                </span>
+              </p>
+            </div>
+          </div>
+        )}
+
+        <Button
+          type="button"
+          data-testid="health-refresh"
+          onClick={() => refetch()}
+          className={styles.refreshButton}
         >
-          Error al conectar con el backend: {error?.message}
-        </div>
-      )}
-
-      {data && (
-        <div data-testid="health-data">
-          <div style={{ display: 'flex', alignItems: 'center', marginBottom: '1rem' }}>
-            <span style={{ fontWeight: 600, marginRight: '0.5rem' }}>Estado Global:</span>
-            <span
-              data-testid="global-status"
-              style={{
-                display: 'inline-block',
-                padding: '0.2rem 0.6rem',
-                borderRadius: 4,
-                fontWeight: 600,
-                color: '#fff',
-                backgroundColor: data.status === 'ok' ? '#10b981' : '#f59e0b',
-              }}
-            >
-              {data.status === 'ok' ? 'Operativo' : 'Degradado'}
-            </span>
-          </div>
-
-          <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem' }}>
-            <p style={{ margin: '0.4rem 0' }}>
-              <strong>MySQL:</strong>{' '}
-              <span
-                data-testid="mysql-status"
-                data-status={data.mysql}
-                style={{
-                  color: data.mysql === 'connected' ? '#10b981' : '#ef4444',
-                  fontWeight: 500,
-                }}
-              >
-                {data.mysql === 'connected' ? 'Disponible' : 'No disponible'}
-              </span>
-            </p>
-            <p style={{ margin: '0.4rem 0' }}>
-              <strong>RabbitMQ:</strong>{' '}
-              <span
-                data-testid="rabbitmq-status"
-                data-status={data.rabbitmq}
-                style={{
-                  color: data.rabbitmq === 'connected' ? '#10b981' : '#ef4444',
-                  fontWeight: 500,
-                }}
-              >
-                {data.rabbitmq === 'connected' ? 'Disponible' : 'No disponible'}
-              </span>
-            </p>
-          </div>
-        </div>
-      )}
-
-      <button
-        type="button"
-        data-testid="health-refresh"
-        onClick={() => refetch()}
-        style={{
-          marginTop: '1rem',
-          padding: '0.5rem 1rem',
-          backgroundColor: '#2563eb',
-          color: '#fff',
-          border: 'none',
-          borderRadius: 4,
-          cursor: 'pointer',
-          fontWeight: 500,
-        }}
-      >
-        Actualizar Estado
-      </button>
-    </div>
+          <RefreshCw size={16} strokeWidth={1.75} aria-hidden={true} />
+          Actualizar Estado
+        </Button>
+      </Card>
+    </PageMain>
   );
 };
+
+export default HealthStatus;
