@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { ToastViewport } from './components/ui';
 import { AuthHydratingProvider } from './layouts/AuthHydrationContext';
 import { AuthIsolatedLayout } from './layouts/AuthIsolatedLayout';
 import { BackofficeLayout } from './layouts/BackofficeLayout';
@@ -135,6 +136,7 @@ export const App: React.FC = () => {
               <Route path="/salud" element={withSuspense(<HealthStatus />)} />
             </Route>
           </Routes>
+          <ToastViewport />
         </BrowserRouter>
       </AuthHydratingProvider>
     </QueryClientProvider>

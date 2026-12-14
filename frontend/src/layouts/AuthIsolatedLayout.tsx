@@ -1,6 +1,6 @@
 import React from 'react';
-import { Plus } from 'lucide-react';
 import { Outlet } from 'react-router-dom';
+import { BrandLogo } from '../components/ui';
 import { ShellProvider } from './ShellContext';
 import styles from './AuthIsolatedLayout.module.css';
 
@@ -19,10 +19,7 @@ export const AuthIsolatedLayout: React.FC<AuthIsolatedLayoutProps> = ({ children
     </a>
 
     <header className={styles.header}>
-      <span className={styles.brand}>
-        <Plus size={18} strokeWidth={2.2} aria-hidden={true} />
-        Botica la Luz
-      </span>
+      <BrandLogo size="md" />
     </header>
 
     <main id="main-content" className={styles.main}>

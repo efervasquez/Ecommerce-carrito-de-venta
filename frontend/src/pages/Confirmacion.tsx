@@ -5,11 +5,13 @@ import { Link, useParams } from 'react-router-dom';
 import { AlertBanner, Badge, Button, Card } from '../components/ui';
 import { PageMain } from '../layouts/ShellContext';
 import { getPedido } from '../services/pagos';
+import { useToastStore } from '../store/useToastStore';
 import styles from './Confirmacion.module.css';
 
 export const Confirmacion: React.FC = () => {
   const { numero = '' } = useParams<{ numero: string }>();
   const [copiado, setCopiado] = useState(false);
+  const addToast = useToastStore((state) => state.addToast);
 
   const pedidoQuery = useQuery({
     queryKey: ['pedido', numero],
@@ -42,6 +44,7 @@ export const Confirmacion: React.FC = () => {
     try {
       await navigator.clipboard?.writeText(`#${pedido.numero}`);
       setCopiado(true);
+      addToast({ message: 'Número de pedido copiado', variant: 'success' });
     } catch {
       setCopiado(false);
     }

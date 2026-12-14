@@ -21,6 +21,7 @@ import {
 import { PageMain } from '../layouts/ShellContext';
 import { addCartItem, CartResponse, getCart } from '../services/cart';
 import { obtenerProductoDetalle } from '../services/catalog';
+import { useToastStore } from '../store/useToastStore';
 import styles from './DetalleProducto.module.css';
 
 export const DetalleProducto: React.FC = () => {
@@ -29,6 +30,7 @@ export const DetalleProducto: React.FC = () => {
   const [errorCantidad, setErrorCantidad] = useState<string | null>(null);
   const [cartMessage, setCartMessage] = useState<string | null>(null);
   const queryClient = useQueryClient();
+  const addToast = useToastStore((state) => state.addToast);
 
   const cartQuery = useQuery({ queryKey: ['carrito'], queryFn: getCart });
   const addMutation = useMutation({
@@ -36,8 +38,12 @@ export const DetalleProducto: React.FC = () => {
     onSuccess: (data: CartResponse) => {
       queryClient.setQueryData(['carrito'], data);
       setCartMessage('Producto agregado al carrito.');
+      addToast({ message: 'Producto agregado al carrito.', variant: 'success' });
     },
-    onError: (error: Error) => setCartMessage(error.message),
+    onError: (error: Error) => {
+      setCartMessage(error.message);
+      addToast({ message: error.message, variant: 'error' });
+    },
   });
   const detailQuery = useQuery({
     queryKey: ['catalogo-producto', id],

@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, History, MapPin, Truck } from 'lucide-react';
+import { CheckCircle2, History, MapPin, PackageX, Truck } from 'lucide-react';
 import {
   DespachoHistorial,
   getEstadoBadgeVariant,
 } from '../components/DespachoHistorial';
-import { AlertBanner, Badge, Button, Card } from '../components/ui';
+import { AlertBanner, Badge, Button, Card, EmptyState } from '../components/ui';
 import { isReclamosEnabled } from '../config/features';
 import { PageMain } from '../layouts/ShellContext';
 import { InspeccionCampo } from '../modules/reclamos/InspeccionCampo';
@@ -133,7 +133,11 @@ export const Despacho: React.FC = () => {
           <AlertBanner variant="error">{(pendientesQuery.error as Error).message}</AlertBanner>
         )}
         {!pendientesQuery.isLoading && pendientes.length === 0 && (
-          <p className={styles.emptyText}>No hay pedidos pendientes en la zona.</p>
+          <EmptyState
+            icon={<PackageX size={28} strokeWidth={1.75} aria-hidden={true} />}
+            title="No hay pedidos pendientes en la zona."
+            description="Cuando se confirmen nuevos pedidos en esta zona aparecerán aquí en orden FIFO."
+          />
         )}
         <div className={styles.list}>
           {pendientes.map((pedido) => (
@@ -167,7 +171,11 @@ export const Despacho: React.FC = () => {
           Mis pedidos
         </h2>
         {misPedidos.length === 0 && (
-          <p className={styles.emptyText}>No tienes pedidos asignados.</p>
+          <EmptyState
+            icon={<Truck size={28} strokeWidth={1.75} aria-hidden={true} />}
+            title="No tienes pedidos asignados."
+            description="Auto-asígnate un pedido pendiente para iniciar la entrega."
+          />
         )}
         <div className={styles.list}>
           {misPedidos.map((pedido) => (

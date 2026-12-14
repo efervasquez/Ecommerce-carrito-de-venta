@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Circle, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertBanner, Button, Card, Input } from '../components/ui';
+import { AlertBanner, AuthSplitCard, Button, Input } from '../components/ui';
 import { PageMain } from '../layouts/ShellContext';
 import { activarCuenta, ApiError } from '../services/auth';
 import styles from './Activar.module.css';
@@ -67,7 +67,10 @@ export const Activar: React.FC = () => {
 
   return (
     <PageMain className={styles.page}>
-      <Card as="section" className={styles.card}>
+      <AuthSplitCard
+        brandTitle="Activa tu cuenta segura"
+        brandDescription="Configura una contraseña robusta para proteger tus compras y reservas en Botica la Luz."
+      >
         <div className={styles.header}>
           <p className={styles.eyebrow}>
             <KeyRound size={16} strokeWidth={1.75} aria-hidden={true} />
@@ -158,7 +161,7 @@ export const Activar: React.FC = () => {
             </p>
           )}
         </form>
-      </Card>
+      </AuthSplitCard>
     </PageMain>
   );
 };

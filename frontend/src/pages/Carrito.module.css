@@ -77,6 +77,24 @@
   color: var(--color-text-muted);
 }
 
+.emptyActionLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background-color: var(--color-brand-primary);
+  color: var(--color-text-inverse);
+  font-size: var(--text-body-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.emptyActionLink:hover {
+  background-color: var(--color-brand-primary-hover);
+}
+
 .itemCard {
   display: flex;
   gap: var(--space-4);

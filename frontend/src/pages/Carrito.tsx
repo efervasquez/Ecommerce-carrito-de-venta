@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Minus, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LeerReceta } from '../components/LeerReceta';
 import {
@@ -8,6 +8,7 @@ import {
   Badge,
   Button,
   Card,
+  EmptyState,
   PRODUCT_PLACEHOLDER_URL,
 } from '../components/ui';
 import { PageMain } from '../layouts/ShellContext';
@@ -231,6 +232,19 @@ export const Carrito: React.FC = () => {
 
       <div className={styles.layout}>
         <div className={styles.itemsColumn}>
+          {totalItems === 0 && (
+            <EmptyState
+              icon={<ShoppingCart size={32} strokeWidth={1.75} aria-hidden={true} />}
+              title="Tu carrito está vacío"
+              description="Agrega medicamentos o productos de cuidado desde el catálogo o sube tu receta médica."
+              action={
+                <Link to="/catalogo" className={styles.emptyActionLink}>
+                  Explorar catálogo
+                </Link>
+              }
+            />
+          )}
+
           {/* Orden prioritario obligatorio RF-03.3: Ofertas siempre primero */}
           <section aria-labelledby="ofertas-title" className={styles.offersSection}>
             <h2 id="ofertas-title" className={styles.sectionTitle}>

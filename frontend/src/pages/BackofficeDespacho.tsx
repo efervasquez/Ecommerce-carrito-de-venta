@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, History, Truck } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, History, PackageX, Truck } from 'lucide-react';
 import {
   DespachoHistorial,
   ESTADOS_LOGISTICOS,
   getEstadoBadgeVariant,
 } from '../components/DespachoHistorial';
-import { AlertBanner, Badge, Button, Card, DataTable } from '../components/ui';
+import { AlertBanner, Badge, Button, Card, DataTable, EmptyState } from '../components/ui';
 import { PageMain } from '../layouts/ShellContext';
 import {
   PedidoDespacho,
@@ -239,7 +239,11 @@ export const BackofficeDespacho: React.FC = () => {
       {vistaActiva === 'buzon' ? (
         porZona.length === 0 ? (
           <Card as="section">
-            <p className={styles.emptyText}>No hay pedidos para el filtro seleccionado.</p>
+            <EmptyState
+              icon={<PackageX size={28} strokeWidth={1.75} aria-hidden={true} />}
+              title="No hay pedidos para el filtro seleccionado."
+              description="Prueba seleccionando otro estado o espera nuevos pedidos confirmados."
+            />
           </Card>
         ) : (
           porZona.map(([zonaId, lista]) => (
@@ -310,7 +314,11 @@ export const BackofficeDespacho: React.FC = () => {
             ingresar al flujo logístico de 4 estados.
           </AlertBanner>
           {incidencias.length === 0 ? (
-            <p className={styles.emptyText}>No hay pedidos con incidencia de stock.</p>
+            <EmptyState
+              icon={<CheckCircle2 size={28} strokeWidth={1.75} aria-hidden={true} />}
+              title="No hay pedidos con incidencia de stock."
+              description="Todas las órdenes confirmadas cuentan con inventario disponible."
+            />
           ) : (
             <div className={styles.orderList}>
               {incidencias.map((pedido) => (

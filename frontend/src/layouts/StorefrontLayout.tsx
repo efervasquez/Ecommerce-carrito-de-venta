@@ -1,7 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Lock, Menu, Plus, ShoppingCart, X } from 'lucide-react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Clock,
+  Lock,
+  MapPin,
+  Menu,
+  Search,
+  ShieldCheck,
+  ShoppingBag,
+  ShoppingCart,
+  X,
+} from 'lucide-react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { CartDrawer } from '../components/CartDrawer';
+import { BrandLogo } from '../components/ui';
 import { isReclamosEnabled } from '../config/features';
 import { getCart } from '../services/cart';
 import { useAuthStore } from '../store/useAuthStore';
@@ -26,9 +39,12 @@ export const StorefrontLayout: React.FC<StorefrontLayoutProps> = ({
   children,
 }) => {
   const location = useLocation();
+  const navigate = useNavigate();
   const usuario = useAuthStore((state) => state.usuario);
   const clearSession = useAuthStore((state) => state.clearSession);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
+  const [headerQuery, setHeaderQuery] = useState('');
 
   const isFocusedCheckout =
     mode === 'focused' || focused || location.pathname === '/checkout';
@@ -65,11 +81,18 @@ export const StorefrontLayout: React.FC<StorefrontLayoutProps> = ({
 
   useEffect(() => {
     setDrawerOpen(false);
+    setCartDrawerOpen(false);
   }, [location.pathname]);
 
   const handleLogout = () => {
     clearSession();
     setDrawerOpen(false);
+  };
+
+  const handleHeaderSearch = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmed = headerQuery.trim();
+    navigate(trimmed ? `/catalogo?q=${encodeURIComponent(trimmed)}` : '/catalogo');
   };
 
   return (
@@ -81,12 +104,7 @@ export const StorefrontLayout: React.FC<StorefrontLayoutProps> = ({
       <header className={styles.header}>
         {isFocusedCheckout ? (
           <div className={styles.headerInner}>
-            <span className={styles.brand}>
-              <span className={styles.brandMark} aria-hidden="true">
-                <Plus size={16} strokeWidth={2.2} aria-hidden={true} />
-              </span>
-              Botica la Luz
-            </span>
+            <BrandLogo size="md" />
             <Link to="/carrito" className={styles.backLink}>
               <ArrowLeft size={16} strokeWidth={1.75} aria-hidden={true} />
               Volver al carrito
@@ -104,17 +122,17 @@ export const StorefrontLayout: React.FC<StorefrontLayoutProps> = ({
                 aria-label="Abrir menú de navegación"
                 aria-expanded={drawerOpen}
                 aria-controls="storefront-mobile-drawer"
-                onClick={() => setDrawerOpen((open) => !open)}
+                onClick={() => {
+                  setCartDrawerOpen(false);
+                  setDrawerOpen((open) => !open);
+                }}
                 className={styles.menuButton}
               >
                 <Menu size={20} strokeWidth={1.75} aria-hidden={true} />
               </button>
 
               <Link to="/" className={styles.brand}>
-                <span className={styles.brandMark} aria-hidden="true">
-                  <Plus size={16} strokeWidth={2.2} aria-hidden={true} />
-                </span>
-                Botica la Luz
+                <BrandLogo size="md" />
               </Link>
 
               <nav aria-label="Navegación principal" className={styles.nav}>
@@ -132,11 +150,44 @@ export const StorefrontLayout: React.FC<StorefrontLayoutProps> = ({
               </nav>
             </div>
 
+            <form
+              role="search"
+              aria-label="Buscar en catálogo"
+              onSubmit={handleHeaderSearch}
+              className={styles.searchForm}
+            >
+              <input
+                type="search"
+                aria-label="Buscar en el catálogo"
+                placeholder="Buscar medicamentos..."
+                value={headerQuery}
+                onChange={(event) => setHeaderQuery(event.target.value)}
+                className={styles.searchInput}
+              />
+              <button type="submit" aria-label="Buscar" className={styles.searchButton}>
+                <Search size={18} strokeWidth={1.75} aria-hidden={true} />
+              </button>
+            </form>
+
             <div className={styles.actions}>
               <Link to="/carrito" aria-live="polite" className={`${styles.cartLink} tabular-nums`}>
                 <ShoppingCart size={18} strokeWidth={1.75} aria-hidden={true} />
                 <span>Carrito: {cartCount}</span>
               </Link>
+
+              <button
+                type="button"
+                aria-label="Abrir mini-carrito"
+                aria-controls="storefront-cart-drawer"
+                aria-expanded={cartDrawerOpen}
+                onClick={() => {
+                  setDrawerOpen(false);
+                  setCartDrawerOpen((open) => !open);
+                }}
+                className={styles.miniCartButton}
+              >
+                <ShoppingBag size={18} strokeWidth={1.75} aria-hidden={true} />
+              </button>
 
               <div className={styles.accountDesktop}>
                 {usuario ? (
@@ -181,13 +232,12 @@ export const StorefrontLayout: React.FC<StorefrontLayoutProps> = ({
             className={styles.drawer}
           >
             <div className={styles.drawerHeader}>
-              <span className={styles.brand}>Botica la Luz</span>
+              <BrandLogo size="sm" />
               <button
                 type="button"
                 aria-label="Cerrar menú"
                 onClick={() => setDrawerOpen(false)}
-                className={styles.menuButton}
-                style={{ display: 'inline-flex' }}
+                className={styles.drawerCloseButton}
               >
                 <X size={20} strokeWidth={1.75} aria-hidden={true} />
               </button>
@@ -273,12 +323,87 @@ export const StorefrontLayout: React.FC<StorefrontLayoutProps> = ({
         </div>
       )}
 
+      {!isFocusedCheckout && (
+        <CartDrawer
+          isOpen={cartDrawerOpen}
+          onClose={() => setCartDrawerOpen(false)}
+          cart={cartQuery.data}
+          isLoading={cartQuery.isLoading}
+        />
+      )}
+
       <main id="main-content" className={styles.main}>
         <ShellProvider>{children ?? <Outlet />}</ShellProvider>
       </main>
 
       <footer className={styles.footer}>
-        Botica la Luz · Atención digital 24/7 · Política de privacidad (LPDP) · Solo reposición física
+        {isFocusedCheckout ? (
+          'Botica la Luz · Atención digital 24/7 · Política de privacidad (LPDP) · Solo reposición física'
+        ) : (
+          <div className={styles.footerInner}>
+            <div className={styles.footerBrandCol}>
+              <BrandLogo size="sm" />
+              <p className={styles.footerLead}>
+                Farmacia digital con despacho por zona, retiro en botica y validación segura de
+                recetas médicas.
+              </p>
+            </div>
+
+            <div className={styles.footerCol}>
+              <p className={styles.footerHeading}>Horarios y cobertura</p>
+              <ul className={styles.footerList}>
+                <li className={styles.footerItem}>
+                  <Clock size={15} strokeWidth={1.75} aria-hidden={true} />
+                  <span>Atención digital 24/7</span>
+                </li>
+                <li className={styles.footerItem}>
+                  <MapPin size={15} strokeWidth={1.75} aria-hidden={true} />
+                  <span>Cobertura por zonas</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className={styles.footerCol}>
+              <p className={styles.footerHeading}>Enlaces rápidos</p>
+              <ul className={styles.footerList}>
+                <li>
+                  <Link to="/catalogo" className={styles.footerLink}>
+                    Catálogo
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/receta" className={styles.footerLink}>
+                    Leer receta
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/carrito" className={styles.footerLink}>
+                    Mi carrito
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            <div className={styles.footerCol}>
+              <p className={styles.footerHeading}>Legal y seguridad</p>
+              <ul className={styles.footerList}>
+                <li className={styles.footerItem}>
+                  <ShieldCheck size={15} strokeWidth={1.75} aria-hidden={true} />
+                  <span>Política de privacidad (LPDP)</span>
+                </li>
+                <li className={styles.footerItem}>
+                  <span>Solo reposición física</span>
+                </li>
+                <li className={styles.footerItem}>
+                  <span className={styles.footerStripeBadge}>
+                    <Lock size={14} strokeWidth={1.75} aria-hidden={true} />
+                    Pago seguro Stripe
+                  </span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        )}
       </footer>
     </div>
   );

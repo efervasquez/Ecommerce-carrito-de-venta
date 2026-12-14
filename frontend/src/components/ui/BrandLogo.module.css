@@ -1,0 +1,100 @@
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-decoration: none;
+  line-height: 1.15;
+}
+
+.icon {
+  flex-shrink: 0;
+  display: block;
+}
+
+.wordmarkGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wordmark {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.subtitle {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Sizes */
+.sm .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.sm .wordmark {
+  font-size: var(--text-body);
+}
+
+.md .icon {
+  width: 30px;
+  height: 30px;
+}
+
+.md .wordmark {
+  font-size: var(--text-h3);
+}
+
+.lg .icon {
+  width: 40px;
+  height: 40px;
+}
+
+.lg .wordmark {
+  font-size: var(--text-h2);
+}
+
+/* Variants */
+.default .badgeBg {
+  fill: var(--color-brand-primary);
+}
+
+.default .crossMark {
+  fill: var(--color-text-inverse);
+}
+
+.default .lightRay {
+  fill: #99f6e4;
+}
+
+.default .wordmark {
+  color: var(--color-brand-primary);
+}
+
+.default .subtitle {
+  color: var(--color-text-muted);
+}
+
+.inverse .badgeBg {
+  fill: var(--color-text-inverse);
+}
+
+.inverse .crossMark {
+  fill: var(--color-brand-primary);
+}
+
+.inverse .lightRay {
+  fill: var(--color-brand-accent);
+}
+
+.inverse .wordmark {
+  color: var(--color-text-inverse);
+}
+
+.inverse .subtitle {
+  color: var(--color-brand-primary-subtle);
+}
