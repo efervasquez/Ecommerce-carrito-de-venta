@@ -1,9 +1,10 @@
 import React from 'react';
 import { LeerReceta } from '../components/LeerReceta';
 import { PageMain } from '../layouts/ShellContext';
+import styles from './OcrReceta.module.css';
 
 export const OcrReceta: React.FC = () => (
-  <PageMain style={{ minHeight: '100vh', background: '#f8fafc', padding: '1rem' }}>
+  <PageMain className={styles.page}>
     <LeerReceta />
   </PageMain>
 );
