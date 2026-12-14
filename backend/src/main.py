@@ -72,12 +72,12 @@ def create_app() -> FastAPI:
     # de eventos de autenticacion al terminar la respuesta.
     app.add_middleware(SeedRbacMiddleware)
 
-    # Configuracion restrictiva de CORS (ADR-0019)
+    # Configuracion restrictiva de CORS (ADR-0019, KAN-27 S-15)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
         allow_headers=["*"],
         expose_headers=["X-Correlation-ID"],
     )
