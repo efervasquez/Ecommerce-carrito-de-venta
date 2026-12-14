@@ -27,6 +27,7 @@ import { PageMain } from '../layouts/ShellContext';
 import { addCartItem } from '../services/cart';
 import { buscarCatalogo, ProductoCatalogo } from '../services/catalog';
 import { useAuthStore } from '../store/useAuthStore';
+import { useToastStore } from '../store/useToastStore';
 import styles from './Home.module.css';
 
 function formatPen(amount: number): string {
@@ -67,6 +68,7 @@ const TRUST_PILLARS = [
 
 const HomeOffersShowcaseInner: React.FC = () => {
   const queryClient = useQueryClient();
+  const addToast = useToastStore((state) => state.addToast);
   const [addingId, setAddingId] = useState<number | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -85,9 +87,11 @@ const HomeOffersShowcaseInner: React.FC = () => {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['carrito'] });
       setStatusMessage('Producto agregado al carrito.');
+      addToast({ message: 'Producto agregado al carrito.', variant: 'success' });
     },
     onError: () => {
       setStatusMessage('No se pudo agregar el producto al carrito.');
+      addToast({ message: 'No se pudo agregar el producto al carrito.', variant: 'error' });
     },
     onSettled: () => {
       setAddingId(null);
