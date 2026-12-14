@@ -1,155 +1,101 @@
 import React, { useState } from 'react';
+import { ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertBanner, Button, Card, Input } from '../components/ui';
 import { PageMain } from '../layouts/ShellContext';
 import { ApiError, solicitarRegistro } from '../services/auth';
+import styles from './Registro.module.css';
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const ANTI_ENUM_MESSAGE =
+  'Si el correo ingresado es válido, recibirás un enlace de activación en tu buzón.';
 
 export const Registro: React.FC = () => {
   const [email, setEmail] = useState('');
   const [mensaje, setMensaje] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setMensaje(null);
-    setError(null);
+    setFieldError(null);
+    setApiError(null);
 
     const emailNormalizado = email.trim();
     if (!emailNormalizado) {
-      setError('El campo email es requerido.');
+      setFieldError('El campo email es requerido.');
       return;
     }
     if (!EMAIL_RE.test(emailNormalizado)) {
-      setError('Formato de correo electrónico inválido');
+      setFieldError('Formato de correo electrónico inválido');
       return;
     }
 
     setEnviando(true);
     try {
       const response = await solicitarRegistro(emailNormalizado);
-      setMensaje(response.message);
+      setMensaje(response?.message || ANTI_ENUM_MESSAGE);
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Error al procesar la solicitud.');
+      setApiError(err instanceof ApiError ? err.detail : 'Error al procesar la solicitud.');
     } finally {
       setEnviando(false);
     }
   };
 
   return (
-    <PageMain style={styles.container}>
-      <form onSubmit={handleSubmit} style={styles.form} noValidate>
-        <h1 style={styles.title}>Crear cuenta</h1>
-
-        <label htmlFor="email" style={styles.label}>
-          Correo electrónico
-        </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          style={styles.input}
-        />
-
-        {error && (
-          <p role="alert" style={styles.error}>
-            {error}
+    <PageMain className={styles.page}>
+      <Card as="section" className={styles.card}>
+        <div className={styles.header}>
+          <p className={styles.eyebrow}>
+            <ShieldCheck size={16} strokeWidth={1.75} aria-hidden={true} />
+            Registro rápido
           </p>
-        )}
+          <h1 className={styles.title}>Crear cuenta</h1>
+          <p className={styles.subtitle}>
+            Ingresa solo tu correo electrónico. Te enviaremos un enlace seguro de un solo uso para
+            definir tu contraseña.
+          </p>
+        </div>
 
-        {mensaje && <p style={styles.mensaje}>{mensaje}</p>}
+        <form onSubmit={handleSubmit} className={styles.form} noValidate>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            label="Correo electrónico"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            error={fieldError ?? undefined}
+          />
 
-        <button type="submit" disabled={enviando} style={styles.button}>
-          Registrarme
-        </button>
+          {apiError && <AlertBanner variant="error">{apiError}</AlertBanner>}
+          {mensaje && <AlertBanner variant="success">{mensaje}</AlertBanner>}
 
-        <p style={styles.enlace}>
-          ¿Ya tienes cuenta?{' '}
-          <a href="/login" style={styles.link}>
-            Inicia sesión
-          </a>
-        </p>
-      </form>
+          <Button type="submit" disabled={enviando} className={styles.submitButton}>
+            Registrarme
+          </Button>
+        </form>
+
+        {/* Bloque de ayuda permanente neutro anti-enumeración (ADR-0017, Hallazgo #4 Opción A) */}
+        <div className={styles.helpBox}>
+          <p className={styles.helpText}>
+            ¿Ya tienes una cuenta en Botica la Luz o necesitas recuperar el acceso?
+          </p>
+          <div className={styles.helpLinks}>
+            <Link to="/login" className={styles.link}>
+              Inicia sesión
+            </Link>
+            <Link to="/recuperar" className={styles.link}>
+              Recuperar contraseña
+            </Link>
+          </div>
+        </div>
+      </Card>
     </PageMain>
   );
-};
-
-const styles: Record<string, React.CSSProperties> = {
-  container: {
-    minHeight: '100vh',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#f8fafc',
-    padding: '1rem',
-  },
-  form: {
-    width: '100%',
-    maxWidth: 420,
-    backgroundColor: '#ffffff',
-    padding: '2rem',
-    borderRadius: 8,
-    border: '1px solid #e2e8f0',
-    boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
-    fontFamily: 'system-ui, -apple-system, sans-serif',
-  },
-  title: {
-    marginTop: 0,
-    fontSize: '1.4rem',
-    color: '#1e293b',
-  },
-  label: {
-    display: 'block',
-    marginBottom: '0.5rem',
-    fontWeight: 600,
-    color: '#334155',
-  },
-  input: {
-    width: '100%',
-    padding: '0.6rem',
-    borderRadius: 4,
-    border: '1px solid #cbd5e1',
-    fontSize: '1rem',
-    boxSizing: 'border-box',
-  },
-  error: {
-    color: '#ef4444',
-    backgroundColor: '#fef2f2',
-    padding: '0.6rem',
-    borderRadius: 4,
-    margin: '0.75rem 0 0',
-  },
-  mensaje: {
-    color: '#047857',
-    backgroundColor: '#ecfdf5',
-    padding: '0.6rem',
-    borderRadius: 4,
-    margin: '0.75rem 0 0',
-  },
-  button: {
-    marginTop: '1rem',
-    width: '100%',
-    padding: '0.6rem 1rem',
-    backgroundColor: '#2563eb',
-    color: '#fff',
-    border: 'none',
-    borderRadius: 4,
-    cursor: 'pointer',
-    fontWeight: 500,
-    fontSize: '1rem',
-  },
-  enlace: {
-    marginTop: '1rem',
-    textAlign: 'center',
-    color: '#64748b',
-    fontSize: '0.9rem',
-  },
-  link: {
-    color: '#2563eb',
-  },
 };
 
 export default Registro;

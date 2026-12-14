@@ -1,7 +1,16 @@
 import React, { useState } from 'react';
+import { Check, Circle, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { AlertBanner, Button, Card, Input } from '../components/ui';
 import { PageMain } from '../layouts/ShellContext';
 import { activarCuenta, ApiError } from '../services/auth';
+import styles from './Activar.module.css';
+
+interface PasswordRequirement {
+  id: string;
+  label: string;
+  met: boolean;
+}
 
 export const Activar: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -9,14 +18,29 @@ export const Activar: React.FC = () => {
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tokenInvalido, setTokenInvalido] = useState(false);
   const [enviando, setEnviando] = useState(false);
+
+  const requirements: PasswordRequirement[] = [
+    { id: 'min-length', label: 'Al menos 8 caracteres', met: password.length >= 8 },
+    { id: 'uppercase', label: 'Al menos una letra mayúscula', met: /[A-Z]/.test(password) },
+    { id: 'lowercase', label: 'Al menos una letra minúscula', met: /[a-z]/.test(password) },
+    { id: 'number', label: 'Al menos un número', met: /\d/.test(password) },
+    {
+      id: 'match',
+      label: 'Coincidencia con la confirmación',
+      met: password.length > 0 && password === confirmPassword,
+    },
+  ];
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setMensaje(null);
     setError(null);
+    setTokenInvalido(false);
 
     if (password !== confirmPassword) {
       setError('Las contraseñas no coinciden.');
@@ -29,6 +53,7 @@ export const Activar: React.FC = () => {
       setMensaje('Cuenta activada exitosamente');
     } catch (err) {
       if (err instanceof ApiError && err.status === 400) {
+        setTokenInvalido(true);
         setError('El enlace de activación es inválido o ha expirado');
       } else if (err instanceof ApiError) {
         setError(err.detail);
@@ -41,132 +66,101 @@ export const Activar: React.FC = () => {
   };
 
   return (
-    <PageMain style={styles.container}>
-      <form onSubmit={handleSubmit} style={styles.form} noValidate>
-        <h1 style={styles.title}>Activar cuenta</h1>
-
-        <label htmlFor="password" style={styles.label}>
-          Contraseña
-        </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          style={styles.input}
-        />
-
-        <label htmlFor="confirm_password" style={{ ...styles.label, marginTop: '0.75rem' }}>
-          Confirmar contraseña
-        </label>
-        <input
-          id="confirm_password"
-          name="confirm_password"
-          type="password"
-          autoComplete="new-password"
-          value={confirmPassword}
-          onChange={(event) => setConfirmPassword(event.target.value)}
-          style={styles.input}
-        />
-
-        {error && (
-          <p role="alert" style={styles.error}>
-            {error}
+    <PageMain className={styles.page}>
+      <Card as="section" className={styles.card}>
+        <div className={styles.header}>
+          <p className={styles.eyebrow}>
+            <KeyRound size={16} strokeWidth={1.75} aria-hidden={true} />
+            Seguridad de cuenta
           </p>
-        )}
-
-        {mensaje && <p style={styles.mensaje}>{mensaje}</p>}
-
-        <button type="submit" disabled={enviando} style={styles.button}>
-          Activar cuenta
-        </button>
-
-        {mensaje && (
-          <p style={styles.enlace}>
-            <Link to="/login" style={styles.link}>
-              Ir a iniciar sesión
-            </Link>
+          <h1 className={styles.title}>Activar cuenta</h1>
+          <p className={styles.subtitle}>
+            Define tu contraseña privada para completar el registro en Botica la Luz.
           </p>
-        )}
-      </form>
+        </div>
+
+        <form onSubmit={handleSubmit} className={styles.form} noValidate>
+          <div className={styles.passwordRow}>
+            <Input
+              id="password"
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              label="Contraseña"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              wrapperClassName={styles.passwordField}
+            />
+            <button
+              type="button"
+              aria-pressed={showPassword}
+              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              onClick={() => setShowPassword((prev) => !prev)}
+              className={styles.toggleButton}
+            >
+              {showPassword ? (
+                <EyeOff size={18} strokeWidth={1.75} aria-hidden={true} />
+              ) : (
+                <Eye size={18} strokeWidth={1.75} aria-hidden={true} />
+              )}
+            </button>
+          </div>
+
+          <Input
+            id="confirm_password"
+            name="confirm_password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            label="Confirmar contraseña"
+            value={confirmPassword}
+            onChange={(event) => setConfirmPassword(event.target.value)}
+          />
+
+          <ul className={styles.requirements} aria-label="Requisitos de contraseña">
+            {requirements.map((req) => (
+              <li
+                key={req.id}
+                data-met={req.met ? 'true' : 'false'}
+                className={[styles.requirementItem, req.met ? styles.requirementMet : undefined]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                {req.met ? (
+                  <Check size={16} strokeWidth={2} aria-hidden={true} />
+                ) : (
+                  <Circle size={16} strokeWidth={1.75} aria-hidden={true} />
+                )}
+                <span>{req.label}</span>
+              </li>
+            ))}
+          </ul>
+
+          {error && <AlertBanner variant="error">{error}</AlertBanner>}
+          {mensaje && <AlertBanner variant="success">{mensaje}</AlertBanner>}
+
+          <Button type="submit" disabled={enviando} className={styles.submitButton}>
+            Activar cuenta
+          </Button>
+
+          {mensaje && (
+            <p className={styles.linkRow}>
+              <Link to="/login" className={styles.link}>
+                Ir a iniciar sesión
+              </Link>
+            </p>
+          )}
+
+          {tokenInvalido && (
+            <p className={styles.linkRow}>
+              <Link to="/registro" className={styles.link}>
+                Solicitar registro nuevamente
+              </Link>
+            </p>
+          )}
+        </form>
+      </Card>
     </PageMain>
   );
-};
-
-const styles: Record<string, React.CSSProperties> = {
-  container: {
-    minHeight: '100vh',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#f8fafc',
-    padding: '1rem',
-  },
-  form: {
-    width: '100%',
-    maxWidth: 420,
-    backgroundColor: '#ffffff',
-    padding: '2rem',
-    borderRadius: 8,
-    border: '1px solid #e2e8f0',
-    boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
-    fontFamily: 'system-ui, -apple-system, sans-serif',
-  },
-  title: {
-    marginTop: 0,
-    fontSize: '1.4rem',
-    color: '#1e293b',
-  },
-  label: {
-    display: 'block',
-    marginBottom: '0.5rem',
-    fontWeight: 600,
-    color: '#334155',
-  },
-  input: {
-    width: '100%',
-    padding: '0.6rem',
-    borderRadius: 4,
-    border: '1px solid #cbd5e1',
-    fontSize: '1rem',
-    boxSizing: 'border-box',
-  },
-  error: {
-    color: '#ef4444',
-    backgroundColor: '#fef2f2',
-    padding: '0.6rem',
-    borderRadius: 4,
-    margin: '0.75rem 0 0',
-  },
-  mensaje: {
-    color: '#047857',
-    backgroundColor: '#ecfdf5',
-    padding: '0.6rem',
-    borderRadius: 4,
-    margin: '0.75rem 0 0',
-  },
-  button: {
-    marginTop: '1rem',
-    width: '100%',
-    padding: '0.6rem 1rem',
-    backgroundColor: '#2563eb',
-    color: '#fff',
-    border: 'none',
-    borderRadius: 4,
-    cursor: 'pointer',
-    fontWeight: 500,
-    fontSize: '1rem',
-  },
-  enlace: {
-    marginTop: '1rem',
-    textAlign: 'center',
-    fontSize: '0.9rem',
-  },
-  link: {
-    color: '#2563eb',
-  },
 };
 
 export default Activar;

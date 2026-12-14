@@ -1,87 +1,63 @@
 import React from 'react';
+import { LogIn, LogOut, ShieldCheck, ShoppingBag, ShoppingCart, UserPlus } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Button, Card } from '../components/ui';
 import { PageMain } from '../layouts/ShellContext';
 import { useAuthStore } from '../store/useAuthStore';
+import styles from './Home.module.css';
 
 export const Home: React.FC = () => {
   const usuario = useAuthStore((state) => state.usuario);
   const clearSession = useAuthStore((state) => state.clearSession);
 
   return (
-    <PageMain style={styles.container}>
-      <h1 style={styles.title}>Botica la Luz</h1>
-
-      {usuario ? (
-        <div style={styles.card}>
-          <p style={styles.texto}>Sesión iniciada como {usuario.email}</p>
-          <button type="button" onClick={clearSession} style={styles.button}>
-            Cerrar sesión
-          </button>
+    <PageMain className={styles.page}>
+      <Card as="section" className={styles.heroCard}>
+        <div className={styles.header}>
+          <p className={styles.eyebrow}>
+            <ShieldCheck size={16} strokeWidth={1.75} aria-hidden={true} />
+            Farmacia digital 24/7
+          </p>
+          <h1 className={styles.title}>Botica la Luz</h1>
+          <p className={styles.subtitle}>
+            Atención farmacéutica segura con entrega a domicilio y retiro en botica.
+          </p>
         </div>
-      ) : (
-        <div style={styles.card}>
-          <Link to="/login" style={styles.buttonLink}>
-            Iniciar sesión
+
+        {usuario ? (
+          <div className={styles.sessionBox}>
+            <p className={styles.sessionText}>Sesión iniciada como {usuario.email}</p>
+            <Button variant="danger-subtle" onClick={clearSession}>
+              <LogOut size={16} strokeWidth={1.75} aria-hidden={true} />
+              Cerrar sesión
+            </Button>
+          </div>
+        ) : (
+          <div className={styles.authActions}>
+            <Link to="/login" className={styles.primaryLink}>
+              <LogIn size={18} strokeWidth={1.75} aria-hidden={true} />
+              Iniciar sesión
+            </Link>
+            <Link to="/registro" className={styles.secondaryLink}>
+              <UserPlus size={18} strokeWidth={1.75} aria-hidden={true} />
+              Registrarme
+            </Link>
+          </div>
+        )}
+
+        <div className={styles.quickLinks}>
+          <Link to="/catalogo" className={styles.quickLink}>
+            <ShoppingBag size={16} strokeWidth={1.75} aria-hidden={true} />
+            Explorar catálogo
           </Link>
-          <Link to="/registro" style={styles.buttonLink}>
-            Registrarme
+          <Link to="/carrito" className={styles.quickLink}>
+            <ShoppingCart size={16} strokeWidth={1.75} aria-hidden={true} />
+            Ver carrito
           </Link>
         </div>
-      )}
-
-      <a href="/catalogo" style={styles.catalogLink}>Explorar catálogo</a>
-      <a href="/carrito" style={styles.catalogLink}>Ver carrito</a>
+      </Card>
     </PageMain>
   );
-};
-
-const styles: Record<string, React.CSSProperties> = {
-  container: {
-    minHeight: '100vh',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#f8fafc',
-    padding: '1rem',
-    fontFamily: 'system-ui, -apple-system, sans-serif',
-  },
-  title: {
-    fontSize: '1.8rem',
-    color: '#1e293b',
-  },
-  card: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.75rem',
-    alignItems: 'center',
-  },
-  texto: {
-    color: '#334155',
-  },
-  button: {
-    padding: '0.6rem 1rem',
-    backgroundColor: '#dc2626',
-    color: '#fff',
-    border: 'none',
-    borderRadius: 4,
-    cursor: 'pointer',
-    fontWeight: 500,
-    fontSize: '1rem',
-  },
-  buttonLink: {
-    padding: '0.6rem 1rem',
-    backgroundColor: '#2563eb',
-    color: '#fff',
-    borderRadius: 4,
-    textDecoration: 'none',
-    fontWeight: 500,
-  },
-  catalogLink: {
-    marginTop: '1rem',
-    color: '#2563eb',
-    fontWeight: 600,
-  },
 };
 
 export default Home;

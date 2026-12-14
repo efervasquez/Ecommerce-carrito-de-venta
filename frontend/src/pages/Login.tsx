@@ -1,15 +1,47 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, Lock } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { AlertBanner, Button, Card, Input } from '../components/ui';
 import { PageMain } from '../layouts/ShellContext';
 import { ApiError, login } from '../services/auth';
 import { useAuthStore } from '../store/useAuthStore';
+import styles from './Login.module.css';
+
+export function getDefaultRouteForRole(rol: string): string {
+  switch (rol) {
+    case 'admin':
+      return '/backoffice/despacho';
+    case 'supervisor':
+      return '/backoffice/reportes';
+    case 'motorizado':
+      return '/despacho';
+    case 'cliente':
+    default:
+      return '/catalogo';
+  }
+}
+
+function getSafeNextPath(nextParam: string | null): string | null {
+  if (!nextParam) return null;
+  const trimmed = nextParam.trim();
+  // Anti Open Redirect: solo rutas internas relativas que inician con un único '/'
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+    return null;
+  }
+  if (/[\r\n]/.test(trimmed)) {
+    return null;
+  }
+  return trimmed;
+}
 
 export const Login: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const setSession = useAuthStore((state) => state.setSession);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -21,7 +53,8 @@ export const Login: React.FC = () => {
     try {
       const response = await login(email.trim(), password);
       setSession(response.access_token, response.usuario);
-      navigate('/');
+      const safeNext = getSafeNextPath(searchParams.get('next'));
+      navigate(safeNext ?? getDefaultRouteForRole(response.usuario.rol));
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : 'Error al iniciar sesión.');
       setEnviando(false);
@@ -29,127 +62,78 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <PageMain style={styles.container}>
-      <form onSubmit={handleSubmit} style={styles.form} noValidate>
-        <h1 style={styles.title}>Iniciar sesión</h1>
-
-        <label htmlFor="email" style={styles.label}>
-          Correo electrónico
-        </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          style={styles.input}
-        />
-
-        <label htmlFor="password" style={{ ...styles.label, marginTop: '0.75rem' }}>
-          Contraseña
-        </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          style={styles.input}
-        />
-
-        {error && (
-          <p role="alert" style={styles.error}>
-            {error}
+    <PageMain className={styles.page}>
+      <Card as="section" className={styles.card}>
+        <div className={styles.header}>
+          <p className={styles.eyebrow}>
+            <Lock size={16} strokeWidth={1.75} aria-hidden={true} />
+            Acceso seguro
           </p>
-        )}
+          <h1 className={styles.title}>Iniciar sesión</h1>
+          <p className={styles.subtitle}>
+            Ingresa con tu correo electrónico y contraseña de Botica la Luz.
+          </p>
+        </div>
 
-        <button type="submit" disabled={enviando} style={styles.button}>
-          Iniciar sesión
-        </button>
+        <form onSubmit={handleSubmit} className={styles.form} noValidate>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            label="Correo electrónico"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
 
-        <Link to="/recuperar" style={{ ...styles.link, display: 'block', marginTop: '1rem', textAlign: 'center' }}>
-          ¿Olvidaste tu contraseña?
-        </Link>
+          <div className={styles.passwordRow}>
+            <Input
+              id="password"
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              label="Contraseña"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              wrapperClassName={styles.passwordField}
+            />
+            <button
+              type="button"
+              aria-pressed={showPassword}
+              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              onClick={() => setShowPassword((prev) => !prev)}
+              className={styles.toggleButton}
+            >
+              {showPassword ? (
+                <EyeOff size={18} strokeWidth={1.75} aria-hidden={true} />
+              ) : (
+                <Eye size={18} strokeWidth={1.75} aria-hidden={true} />
+              )}
+            </button>
+          </div>
 
-        <p style={styles.enlace}>
-          ¿No tienes cuenta?{' '}
-          <Link to="/registro" style={styles.link}>
-            Regístrate
+          {error && <AlertBanner variant="error">{error}</AlertBanner>}
+
+          <Button type="submit" disabled={enviando} className={styles.submitButton}>
+            Iniciar sesión
+          </Button>
+        </form>
+
+        <div className={styles.links}>
+          <Link to="/recuperar" className={styles.link}>
+            ¿Olvidaste tu contraseña?
           </Link>
-        </p>
-      </form>
+
+          <p className={styles.registerText}>
+            ¿No tienes cuenta?{' '}
+            <Link to="/registro" className={styles.link}>
+              Regístrate
+            </Link>
+          </p>
+        </div>
+      </Card>
     </PageMain>
   );
-};
-
-const styles: Record<string, React.CSSProperties> = {
-  container: {
-    minHeight: '100vh',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#f8fafc',
-    padding: '1rem',
-  },
-  form: {
-    width: '100%',
-    maxWidth: 420,
-    backgroundColor: '#ffffff',
-    padding: '2rem',
-    borderRadius: 8,
-    border: '1px solid #e2e8f0',
-    boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
-    fontFamily: 'system-ui, -apple-system, sans-serif',
-  },
-  title: {
-    marginTop: 0,
-    fontSize: '1.4rem',
-    color: '#1e293b',
-  },
-  label: {
-    display: 'block',
-    marginBottom: '0.5rem',
-    fontWeight: 600,
-    color: '#334155',
-  },
-  input: {
-    width: '100%',
-    padding: '0.6rem',
-    borderRadius: 4,
-    border: '1px solid #cbd5e1',
-    fontSize: '1rem',
-    boxSizing: 'border-box',
-  },
-  error: {
-    color: '#ef4444',
-    backgroundColor: '#fef2f2',
-    padding: '0.6rem',
-    borderRadius: 4,
-    margin: '0.75rem 0 0',
-  },
-  button: {
-    marginTop: '1rem',
-    width: '100%',
-    padding: '0.6rem 1rem',
-    backgroundColor: '#2563eb',
-    color: '#fff',
-    border: 'none',
-    borderRadius: 4,
-    cursor: 'pointer',
-    fontWeight: 500,
-    fontSize: '1rem',
-  },
-  enlace: {
-    marginTop: '1rem',
-    textAlign: 'center',
-    color: '#64748b',
-    fontSize: '0.9rem',
-  },
-  link: {
-    color: '#2563eb',
-  },
 };
 
 export default Login;
