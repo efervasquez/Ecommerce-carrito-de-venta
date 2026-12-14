@@ -1,27 +1,33 @@
 import React, { useState } from 'react';
+import { ArrowLeft, Mail } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertBanner, Button, Card, Input } from '../components/ui';
 import { PageMain } from '../layouts/ShellContext';
 import { ApiError, solicitarRecuperacion } from '../services/auth';
+import styles from './Recuperar.module.css';
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 export const Recuperar: React.FC = () => {
   const [email, setEmail] = useState('');
   const [mensaje, setMensaje] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setMensaje(null);
-    setError(null);
+    setFieldError(null);
+    setApiError(null);
     const emailNormalizado = email.trim();
 
     if (!emailNormalizado) {
-      setError('El campo email es requerido.');
+      setFieldError('El campo email es requerido.');
       return;
     }
     if (!EMAIL_RE.test(emailNormalizado)) {
-      setError('Formato de correo electrónico inválido');
+      setFieldError('Formato de correo electrónico inválido');
       return;
     }
 
@@ -30,54 +36,56 @@ export const Recuperar: React.FC = () => {
       const response = await solicitarRecuperacion(emailNormalizado);
       setMensaje(response.message);
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : 'Error al procesar la solicitud.');
+      setApiError(err instanceof ApiError ? err.detail : 'Error al procesar la solicitud.');
     } finally {
       setEnviando(false);
     }
   };
 
   return (
-    <PageMain style={styles.container}>
-      <form onSubmit={handleSubmit} style={styles.form} noValidate>
-        <h1 style={styles.title}>Recuperar contraseña</h1>
-        <label htmlFor="email" style={styles.label}>Correo electrónico</label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          style={styles.input}
-        />
+    <PageMain className={styles.page}>
+      <Card as="section" className={styles.card}>
+        <div className={styles.header}>
+          <p className={styles.eyebrow}>
+            <Mail size={16} strokeWidth={1.75} aria-hidden={true} />
+            Recuperación segura
+          </p>
+          <h1 className={styles.title}>Recuperar contraseña</h1>
+          <p className={styles.subtitle}>
+            Ingresa tu correo registrado y te enviaremos un enlace único para definir una nueva
+            contraseña.
+          </p>
+        </div>
 
-        {error && <p role="alert" style={styles.error}>{error}</p>}
-        {mensaje && <p style={styles.mensaje}>{mensaje}</p>}
+        <form onSubmit={handleSubmit} className={styles.form} noValidate>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            label="Correo electrónico"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            error={fieldError ?? undefined}
+          />
 
-        <button type="submit" disabled={enviando} style={styles.button}>
-          Enviar enlace
-        </button>
-      </form>
+          {apiError && <AlertBanner variant="error">{apiError}</AlertBanner>}
+          {mensaje && <AlertBanner variant="success">{mensaje}</AlertBanner>}
+
+          <Button type="submit" disabled={enviando} className={styles.submitButton}>
+            Enviar enlace
+          </Button>
+        </form>
+
+        <div className={styles.footer}>
+          <Link to="/login" className={styles.backLink}>
+            <ArrowLeft size={16} strokeWidth={1.75} aria-hidden={true} />
+            Volver a iniciar sesión
+          </Link>
+        </div>
+      </Card>
     </PageMain>
   );
-};
-
-const styles: Record<string, React.CSSProperties> = {
-  container: {
-    minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
-    backgroundColor: '#f8fafc', padding: '1rem',
-  },
-  form: {
-    width: '100%', maxWidth: 420, backgroundColor: '#ffffff', padding: '2rem',
-    borderRadius: 8, border: '1px solid #e2e8f0', boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
-    fontFamily: 'system-ui, -apple-system, sans-serif',
-  },
-  title: { marginTop: 0, fontSize: '1.4rem', color: '#1e293b' },
-  label: { display: 'block', marginBottom: '0.5rem', fontWeight: 600, color: '#334155' },
-  input: { width: '100%', padding: '0.6rem', borderRadius: 4, border: '1px solid #cbd5e1', fontSize: '1rem', boxSizing: 'border-box' },
-  error: { color: '#ef4444', backgroundColor: '#fef2f2', padding: '0.6rem', borderRadius: 4, margin: '0.75rem 0 0' },
-  mensaje: { color: '#047857', backgroundColor: '#ecfdf5', padding: '0.6rem', borderRadius: 4, margin: '0.75rem 0 0' },
-  button: { marginTop: '1rem', width: '100%', padding: '0.6rem 1rem', backgroundColor: '#2563eb', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontWeight: 500, fontSize: '1rem' },
 };
 
 export default Recuperar;
