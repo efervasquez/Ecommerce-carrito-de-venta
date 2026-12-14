@@ -58,3 +58,10 @@
 3. **Cumplimiento de caja negra y propiedad de rutas**:
    - No se leyó, modificó ni ejecutó `frontend/tests/Kan30HomeHeaderAuth.test.tsx` ni ningún archivo bajo `frontend/tests/**`.
    - No se tocaron `backend/**`, `AuthIsolatedLayout.tsx`, `Restablecer.tsx`, `SECURITY-REPORT.md`, `accesos_user.txt`, `contratos/**`, `docs/**` ni `adrs/**`.
+
+---
+
+## 3. Arbitraje Vuelta 1 (Regresión `StorefrontLayout` modo `focused`)
+- **Hallazgo:** En modo enfocado (`/checkout`, `isFocusedCheckout === true`), el footer repetía el texto `"Pago seguro Stripe"` ya presente en el header enfocado, causando colisión de duplicidad en la regresión existente (`Kan19Fase0.test.tsx:907`).
+- **Corrección aplicada (`frontend/src/layouts/StorefrontLayout.tsx`):** En modo `focused` (`isFocusedCheckout === true`), el `<footer>` renderiza la línea compacta original sin repetir `"Pago seguro Stripe"` (`Botica la Luz · Atención digital 24/7 · Política de privacidad (LPDP) · Solo reposición física`), preservando intacto el footer corporativo multi-columna completo con `"Pago seguro Stripe"` en modo `standard`.
+- **Verificación post-corrección:** `cd frontend && npm run build` ejecutado nuevamente con **EXIT 0**.

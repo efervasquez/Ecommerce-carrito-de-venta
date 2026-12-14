@@ -337,30 +337,32 @@ export const StorefrontLayout: React.FC<StorefrontLayoutProps> = ({
       </main>
 
       <footer className={styles.footer}>
-        <div className={styles.footerInner}>
-          <div className={styles.footerBrandCol}>
-            <BrandLogo size="sm" />
-            <p className={styles.footerLead}>
-              Farmacia digital con despacho por zona, retiro en botica y validación segura de
-              recetas médicas.
-            </p>
-          </div>
+        {isFocusedCheckout ? (
+          'Botica la Luz · Atención digital 24/7 · Política de privacidad (LPDP) · Solo reposición física'
+        ) : (
+          <div className={styles.footerInner}>
+            <div className={styles.footerBrandCol}>
+              <BrandLogo size="sm" />
+              <p className={styles.footerLead}>
+                Farmacia digital con despacho por zona, retiro en botica y validación segura de
+                recetas médicas.
+              </p>
+            </div>
 
-          <div className={styles.footerCol}>
-            <p className={styles.footerHeading}>Horarios y cobertura</p>
-            <ul className={styles.footerList}>
-              <li className={styles.footerItem}>
-                <Clock size={15} strokeWidth={1.75} aria-hidden={true} />
-                <span>Atención digital 24/7</span>
-              </li>
-              <li className={styles.footerItem}>
-                <MapPin size={15} strokeWidth={1.75} aria-hidden={true} />
-                <span>Cobertura por zonas</span>
-              </li>
-            </ul>
-          </div>
+            <div className={styles.footerCol}>
+              <p className={styles.footerHeading}>Horarios y cobertura</p>
+              <ul className={styles.footerList}>
+                <li className={styles.footerItem}>
+                  <Clock size={15} strokeWidth={1.75} aria-hidden={true} />
+                  <span>Atención digital 24/7</span>
+                </li>
+                <li className={styles.footerItem}>
+                  <MapPin size={15} strokeWidth={1.75} aria-hidden={true} />
+                  <span>Cobertura por zonas</span>
+                </li>
+              </ul>
+            </div>
 
-          {!isFocusedCheckout && (
             <div className={styles.footerCol}>
               <p className={styles.footerHeading}>Enlaces rápidos</p>
               <ul className={styles.footerList}>
@@ -381,27 +383,27 @@ export const StorefrontLayout: React.FC<StorefrontLayoutProps> = ({
                 </li>
               </ul>
             </div>
-          )}
 
-          <div className={styles.footerCol}>
-            <p className={styles.footerHeading}>Legal y seguridad</p>
-            <ul className={styles.footerList}>
-              <li className={styles.footerItem}>
-                <ShieldCheck size={15} strokeWidth={1.75} aria-hidden={true} />
-                <span>Política de privacidad (LPDP)</span>
-              </li>
-              <li className={styles.footerItem}>
-                <span>Solo reposición física</span>
-              </li>
-              <li className={styles.footerItem}>
-                <span className={styles.footerStripeBadge}>
-                  <Lock size={14} strokeWidth={1.75} aria-hidden={true} />
-                  Pago seguro Stripe
-                </span>
-              </li>
-            </ul>
+            <div className={styles.footerCol}>
+              <p className={styles.footerHeading}>Legal y seguridad</p>
+              <ul className={styles.footerList}>
+                <li className={styles.footerItem}>
+                  <ShieldCheck size={15} strokeWidth={1.75} aria-hidden={true} />
+                  <span>Política de privacidad (LPDP)</span>
+                </li>
+                <li className={styles.footerItem}>
+                  <span>Solo reposición física</span>
+                </li>
+                <li className={styles.footerItem}>
+                  <span className={styles.footerStripeBadge}>
+                    <Lock size={14} strokeWidth={1.75} aria-hidden={true} />
+                    Pago seguro Stripe
+                  </span>
+                </li>
+              </ul>
+            </div>
           </div>
-        </div>
+        )}
       </footer>
     </div>
   );
