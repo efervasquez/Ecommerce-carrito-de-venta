@@ -761,7 +761,7 @@ describe('KAN-19 Fase 0 — Fundación Design System y App Shells (CONTRATO-KAN-
         </QueryClientProvider>,
       );
       await waitFor(() => {
-        expect(screen.queryByText(/pendientes|hoja de ruta|despacho/i)).not.toBeNull();
+        expect(screen.queryAllByText(/pendientes|hoja de ruta|despacho/i).length).toBeGreaterThan(0);
       });
       expect(screen.queryByText(/validación física en campo/i)).toBeNull();
       unmount();

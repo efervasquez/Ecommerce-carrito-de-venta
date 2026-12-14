@@ -91,7 +91,42 @@ npx vitest run tests/Kan19Fase0.test.tsx
    Duration  19.41s
 ```
 
-> **Nota (`PLAYBOOK-TESTER.md`):** Los 39 tests compilan y recolectan sin errores de sintaxis ni de entorno. Las 21 fallas actuales corresponden a partes de Fase 0 todavía en construcción en paralelo por el DEV y **no se interpretan ni reportan como hallazgo**; la evaluación final corresponde al LEAD en `veredicto` cuando el DEV haya entregado.
+> **Nota (`PLAYBOOK-TESTER.md`):** Corrida previa al cierre del DEV; las 21 fallas correspondían a partes todavía en construcción.
+
+### 4.3 Arbitraje — Vuelta 1 (corrección de prueba y corrida completa 100 % en verde)
+
+- **Hallazgo arbitrado por LEAD:** En `frontend/tests/Kan19Fase0.test.tsx` (grupo 4, caso `/despacho` con `VITE_ENABLE_RECLAMOS=false`), `screen.queryByText(/pendientes|hoja de ruta|despacho/i)` lanzó `TestingLibraryElementError: Found multiple elements` porque la pantalla renderiza múltiples encabezados/mensajes legítimos que coinciden con el patrón.
+- **Corrección aplicada (solo en la prueba, sin leer ni tocar código del DEV):** reemplazada la aserción de sincronización por `expect(screen.queryAllByText(/pendientes|hoja de ruta|despacho/i).length).toBeGreaterThan(0)`, manteniendo intactas las aserciones de ocultamiento/visibilidad de `"Validación física en campo"` (`<InspeccionCampo />`) según `VITE_ENABLE_RECLAMOS`.
+- **Evidencia de ejecución completa (`cd frontend && npm test`):**
+
+```text
+> frontend@0.1.0 test
+> vitest run --maxWorkers=2
+
+ ✓ tests/Kan19Fase0.test.tsx (39 tests) 1730ms
+ ✓ tests/DetalleProducto.test.tsx (6 tests) 650ms
+ ✓ tests/Checkout.test.tsx (4 tests) 1041ms
+ ✓ tests/Receta.test.tsx (5 tests) 11080ms
+ ✓ tests/Despacho.test.tsx (4 tests) 530ms
+ ✓ tests/Reclamos.test.tsx (5 tests) 626ms
+ ✓ tests/Carrito.test.tsx (5 tests) 793ms
+ ✓ tests/Catalogo.test.tsx (7 tests) 664ms
+ ✓ tests/InventarioContingencia.test.tsx (5 tests) 601ms
+ ✓ tests/BackofficeDespacho.test.tsx (4 tests) 453ms
+ ✓ tests/ReportesBackoffice.test.tsx (4 tests) 420ms
+ ✓ tests/Login.test.tsx (3 tests) 275ms
+ ✓ tests/Kan19Caracterizacion.test.tsx (12 tests) 334ms
+ ✓ tests/Restablecer.test.tsx (3 tests) 257ms
+ ✓ tests/Recuperar.test.tsx (2 tests) 180ms
+ ✓ tests/Registro.test.tsx (3 tests) 214ms
+ ✓ tests/Activacion.test.tsx (3 tests) 324ms
+ ✓ tests/HU02Login.test.tsx (1 test) 202ms
+ ✓ tests/HealthStatus.test.tsx (4 tests) 182ms
+
+ Test Files  19 passed (19)
+      Tests  119 passed (119)
+   Duration  35.66s
+```
 
 ---
 
