@@ -15,3 +15,5 @@ __pycache__/
 .env
 test-results/
 playwright-report/
+dist/
+frontend/dist/
