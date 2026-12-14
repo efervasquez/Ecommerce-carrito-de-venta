@@ -1,118 +1,119 @@
-# Informe de Entrega — TESTER (KAN-19 / UX-T01 — Paso 1: Caracterización)
+# Informe de Entrega — TESTER (KAN-19 / UX-T01 — Pasos 1 y 2)
 
 **Unidad:** `KAN-19` (`UX-T01`) — Fase 0: Fundación Design System, tokens WCAG AA, fuentes self-hosted y App Shells (`StorefrontLayout` + `BackofficeLayout` RBAC)  
-**Etapa:** Paso 1 de 2 — Pruebas de caracterización antes del DEV (`DP-3` aprobada)  
+**Etapas:**  
+- **Paso 1 de 2 (Completado):** Pruebas de caracterización antes del DEV (`frontend/tests/Kan19Caracterizacion.test.tsx`, 12 tests — verificado 100 % en verde por LEAD: `18 passed / 80 passed`).  
+- **Paso 2 de 2 (Entregado):** Pruebas observables de caja negra de Fase 0 en paralelo con DEV (`frontend/tests/Kan19Fase0.test.tsx`, 39 tests).  
+
 **Documento base:** `contratos/CONTRATO-KAN-19.md` (v1.0, Aprobado 2026-12-13)  
-**Tipo de tarea:** Refactor (UI / Fundación)  
+**Tipo de tarea:** Refactor (UI / Fundación) — `DP-3` aprobada  
 **Rama:** `feat/kan-19-fase0-design-system-shells`  
-**Autor:** Agente TESTER  
+**Autor:** Agente TESTER (caja negra estricta; no se inspeccionó el código interno en curso del DEV)  
 
 ---
 
-## 1. Fotografía base del "antes" (`Comportamiento que no cambia`)
+## 1. Paso 1 — Fotografía base del "antes" (`Comportamiento que no cambia`)
 
-Pruebas de caracterización escritas en `frontend/tests/Kan19Caracterizacion.test.tsx` (12 tests) ejecutadas contra el código actual **previo** a la intervención del DEV, complementando la línea base de 17 archivos / 68 tests existentes.
+Archivo: `frontend/tests/Kan19Caracterizacion.test.tsx` (12 tests) + línea base existente (17 archivos / 68 tests).
 
-| Caso del contrato (`Comportamiento que no cambia`) | Archivo y prueba | Resultado (antes del DEV) | Notas / Comportamiento fotografiado |
-|---|---|---|---|
-| 22 rutas registradas en `App.tsx` sin renombrar paths | `Kan19Caracterizacion.test.tsx` › `1. Presencia de las 22 rutas exactas en App.tsx...` › `declara exactamente las 22 rutas del contrato sin renombrar paths` | **PASS** | Verifica las 22 rutas exactas (`/`, `/catalogo`, `/catalogo/productos/:id`, `/carrito`, `/receta`, `/checkout`, `/pedidos/:numero`, `/reclamos`, `/reclamos/nuevo`, `/registro`, `/activar`, `/login`, `/recuperar`, `/restablecer`, `/backoffice/despacho`, `/despacho`, `/backoffice/inventario`, `/backoffice/inventario/nuevo`, `/backoffice/inventario/:id/editar`, `/backoffice/reclamos`, `/backoffice/reportes`, `/salud`) soportando rutas planas y anidadas en `<Route>`. |
-| Parámetros dinámicos exactos (`:id`, `:numero`) | `Kan19Caracterizacion.test.tsx` › `1. Presencia de las 22 rutas exactas en App.tsx...` › `preserva los nombres exactos de parámetros dinámicos (:id y :numero)` | **PASS** | Confirma literalmente `/catalogo/productos/:id`, `/pedidos/:numero` y `/backoffice/inventario/:id/editar`. |
-| Suite completa de pruebas frontend (`17` archivos / `68` tests) | `cd frontend && npm test` (los 17 archivos existentes) | **PASS** | Línea base verificada antes y junto a caracterización: `17/17` archivos existentes (`68/68` tests) en verde. |
-| Montaje aislado de páginas sin Shell padre | Suite existente (`frontend/tests/*.test.tsx`, 17 archivos) | **PASS** | Todas las pantallas se montan aisladas con `<MemoryRouter>` y pasan sus aserciones ARIA, textos y mocks. |
-| Firma pública de `useAuthStore` (estructura) | `Kan19Caracterizacion.test.tsx` › `2. Firma pública de useAuthStore` › `expone accessToken, usuario, setSession y clearSession` | **PASS** | Verifica `useAuthStore.getState()` con `accessToken`, `usuario`, `setSession` y `clearSession`. |
-| Firma pública de `useAuthStore` (`setSession`) | `Kan19Caracterizacion.test.tsx` › `2. Firma pública de useAuthStore` › `setSession persiste access_token en localStorage y actualiza accessToken y usuario` | **PASS** | Se conserva persistencia en `localStorage` (`access_token`) hasta remediación `S-13`. |
-| Firma pública de `useAuthStore` (`clearSession`) | `Kan19Caracterizacion.test.tsx` › `2. Firma pública de useAuthStore` › `clearSession elimina access_token de localStorage y limpia accessToken y usuario` | **PASS** | Elimina `access_token` de `localStorage` y deja `accessToken: null` y `usuario: null`. |
-| Exportaciones de `services/auth.ts` | `Kan19Caracterizacion.test.tsx` › `3. Firma pública y manejo de ApiError en services/auth.ts` › `exporta solicitarRegistro, activarCuenta, login, solicitarRecuperacion, restablecerContrasena y ApiError` | **PASS** | Confirma las 5 funciones, la clase `ApiError` y compatibilidad de `UsuarioPublico`. |
-| Rutas `/auth/*` y manejo de `ApiError` en `services/auth.ts` | `Kan19Caracterizacion.test.tsx` › `3. Firma pública y manejo de ApiError en services/auth.ts` › `mantiene las rutas /auth/* y devuelve respuesta en camino feliz y lanza ApiError ante error HTTP` | **PASS** | Verifica llamadas a `/auth/registro`, `/auth/activar`, `/auth/login`, `/auth/recuperar`, `/auth/restablecer`, retorno `200 OK` en `login` y rechazo con `ApiError` (`status: 401`, mensaje preservado). |
-| Aislamiento estricto de `/restablecer` (`HU-02` CA-3) — formulario activo | `Kan19Caracterizacion.test.tsx` › `4. Aislamiento estricto de /restablecer (HU-02 CA-3)` › `renderiza el formulario en /restablecer sin <nav> ni enlaces hacia la tienda` | **PASS** | Renderiza `<App />` en `/restablecer?token=...`: muestra `password`, `confirm_password`, `"Actualizar contraseña"`, sin `<nav>` ni enlaces a `/`, `/catalogo`, `/carrito`, `/receta`, `/registro`, `/login`. |
-| Aislamiento estricto de `/restablecer` (`HU-02` CA-3) — token inválido | `Kan19Caracterizacion.test.tsx` › `4. Aislamiento estricto de /restablecer (HU-02 CA-3)` › `ante token inválido bloquea el formulario y ofrece "Solicitar nuevo enlace" hacia /recuperar sin enlaces a la tienda` | **PASS** | Ante `400`, oculta el formulario, muestra enlace `"Solicitar nuevo enlace"` → `/recuperar`, sin `<nav>` ni enlaces hacia la tienda. |
-| Flujo `/despacho` para motorizado (`HU-08`) | `frontend/tests/Despacho.test.tsx` (4 tests) | **PASS** | Pendientes FIFO, `Auto-asignar`, `Mis pedidos`, transiciones `En camino`/`Entregado` y error `409` verificados en la corrida completa. |
-| Acceso directo a `/salud` sin autenticación | `Kan19Caracterizacion.test.tsx` › `5. Acceso directo a /salud sin autenticación` › `muestra estado global, MySQL, RabbitMQ y botón "Actualizar Estado" sin bloquear con 403` | **PASS** | Renderiza `<App />` en `/salud` como `guest`: consulta `/api/v1/health`, muestra estado global, `MySQL`, `RabbitMQ` y botón `"Actualizar Estado"`, sin `403` ni `"Acceso restringido"` (se conserva comportamiento actual). |
-| Único script externo en `frontend/index.html` | `Kan19Caracterizacion.test.tsx` › `6. frontend/index.html — Stripe como único script externo...` › `conserva exactamente https://js.stripe.com/v3/ como único script externo` | **PASS** | Confirma exactamente 1 `<script src>` externo: `https://js.stripe.com/v3/`. |
-| Cero CDNs de fuentes/íconos en `frontend/index.html` | `Kan19Caracterizacion.test.tsx` › `6. frontend/index.html — Stripe como único script externo...` › `no contiene enlaces externos ni CDNs de fuentes, íconos o placeholders` | **PASS** | Confirma `0` `<link href>` externos y ausencia de `fonts.googleapis.com`, `fonts.gstatic.com`, `cdn.jsdelivr.net`, `unpkg.com`, `cdnjs.cloudflare.com`, `fontawesome` y `placehold.co`. |
+| Caso del contrato (`Comportamiento que no cambia`) | Archivo y prueba | Resultado base (antes del DEV) |
+|---|---|---|
+| 22 rutas registradas en `App.tsx` sin renombrar paths | `Kan19Caracterizacion.test.tsx` › `1. Presencia de las 22 rutas...` › `declara exactamente las 22 rutas del contrato sin renombrar paths` | **PASS** |
+| Parámetros dinámicos exactos (`:id`, `:numero`) | `Kan19Caracterizacion.test.tsx` › `1. Presencia de las 22 rutas...` › `preserva los nombres exactos de parámetros dinámicos (:id y :numero)` | **PASS** |
+| Suite completa de pruebas frontend (`17` archivos / `68` tests) | `cd frontend && npm test` (los 17 archivos existentes) | **PASS** |
+| Montaje aislado de páginas sin Shell padre | Suite existente (`frontend/tests/*.test.tsx`, 17 archivos) | **PASS** |
+| Firma pública de `useAuthStore` (`accessToken`, `usuario`, `setSession`, `clearSession`) | `Kan19Caracterizacion.test.tsx` › `2. Firma pública de useAuthStore` (3 tests) | **PASS** |
+| Exportaciones, rutas `/auth/*` y `ApiError` en `services/auth.ts` | `Kan19Caracterizacion.test.tsx` › `3. Firma pública y manejo de ApiError...` (2 tests) | **PASS** |
+| Aislamiento estricto de `/restablecer` (`HU-02` CA-3) — formulario y bloqueo | `Kan19Caracterizacion.test.tsx` › `4. Aislamiento estricto de /restablecer` (2 tests) | **PASS** |
+| Flujo `/despacho` para motorizado (`HU-08`) | `frontend/tests/Despacho.test.tsx` (4 tests) | **PASS** |
+| Acceso directo a `/salud` sin autenticación (sin `403`) | `Kan19Caracterizacion.test.tsx` › `5. Acceso directo a /salud sin autenticación` (1 test) | **PASS** |
+| Único script externo Stripe y cero CDN en `frontend/index.html` | `Kan19Caracterizacion.test.tsx` › `6. frontend/index.html...` (2 tests) | **PASS** |
 
 ---
 
-## 2. Cómo se corren las pruebas
+## 2. Paso 2 — Matriz de cobertura de caja negra (`Comportamiento nuevo observable`, `Nombres que no se negocian`, `Mejora medible`)
 
-Suite completa (17 archivos existentes + caracterización `KAN-19`):
+Archivo: `frontend/tests/Kan19Fase0.test.tsx` (**39 tests** en 8 grupos).
+
+| Grupo / Sección del contrato | Casos cubiertos en `Kan19Fase0.test.tsx` | # Tests |
+|---|---|---:|
+| **§1 Tokens WCAG AA, `global.css` y `main.tsx`** | 1) `tokens.css` existe y declara en `:root` los 14 tokens de marca/superficies/texto neutro con hex exactos WCAG AA.<br>2) `tokens.css` declara hex semánticos de negocio (§2.3), 4 estados + reclamos (§2.4), feedback (§2.5), tipografía (`--font-sans`, `--font-mono`, `--text-h1`..`--text-kpi`), espaciado (`--space-1`..`--space-12`), radios (`--radius-sm`..`--radius-pill`) y sombras (`--shadow-xs`..`--shadow-md`).<br>3) `global.css` existe y define `:focus-visible` (`2px solid` + `outline-offset: 2px`), `.sr-only`, `@media (prefers-reduced-motion: reduce)` y `.tabular-nums` (`font-variant-numeric: tabular-nums`).<br>4) `main.tsx` importa una única vez `@fontsource-variable/inter`, `@fontsource/jetbrains-mono` (`500` y `600`), `./styles/tokens.css` y `./styles/global.css`. | 4 |
+| **§1–§2 Paquetes, cero CDN, cero `import *`, cero `placehold.co`, CSS Modules** | 1) `frontend/package.json` declara `lucide-react`, `@fontsource-variable/inter`, `@fontsource/jetbrains-mono` y excluye Tailwind, CSS-in-JS y librerías BI (`recharts`, `chart.js`).<br>2) Cero referencias a CDNs externos (`fonts.googleapis.com`, `fonts.gstatic.com`, `fontawesome`, `cdn.jsdelivr.net`, `unpkg.com`, `cdnjs.cloudflare.com`) en `frontend/src/**` y `frontend/index.html`.<br>3) Cero usos de `import *` desde `lucide-react` en `frontend/src/**`.<br>4) Cero ocurrencias de `placehold.co` en todo `frontend/src/**` (`DP-6`).<br>5) Existencia de hojas `*.module.css` en `frontend/src/components/ui/` y `frontend/src/layouts/`. | 5 |
+| **§2 Las 8 primitivas UI + `PRODUCT_PLACEHOLDER_URL` (`DP-5`, `DP-6`)** | 1) Barril `frontend/src/components/ui/index.ts` exporta los 9 símbolos públicos exactos.<br>2) `PRODUCT_PLACEHOLDER_URL`: string SVG local o `data:image/svg+xml`, sin `http(s)://` ni `placehold.co`.<br>3) `Button`: `type="button"` por defecto, variantes `primary`/`secondary`/`danger-subtle`/`ghost`, `disabled`, `onClick`, clase CSS Module.<br>4) `Badge`: las 15 variantes semánticas del contrato, texto explícito y `<svg aria-hidden="true">`.<br>5) `AlertBanner`: `role="alert"` en `error`, `role="status"` en `success`/`warning`/`info`, `title` opcional, override de `role`, `<svg aria-hidden="true">`.<br>6) `Input`: `<label htmlFor={id}>` ↔ `<input id={id}>`, `helperText`, y con `error` → `aria-invalid="true"`, `aria-describedby` y `role="alert"`.<br>7) `Card`: clase CSS Module y `as` (`div`, `section`, `article`).<br>8) `ModalDialog`: oculto con `open=false`; `role="dialog"` + `aria-modal="true"` + nombre accesible con `open=true`; cierre con `Escape`.<br>9) `DataTable`: `<table>` semántica con `<thead>`/`<tbody>`.<br>10) `MetricCard`: `label`, `value` y `descriptor` opcional. | 10 |
+| **§3 Feature flag `VITE_ENABLE_RECLAMOS` (`config/features.ts` + `Despacho`)** | 1) `isReclamosEnabled()` retorna `false` por defecto (`""`, `"false"`, `"yes"`) y `true` únicamente con `"true"`.<br>2) En `/despacho` (`rol: 'motorizado'`), oculta `"Validación física en campo"` (`<InspeccionCampo />`) con `VITE_ENABLE_RECLAMOS=false` y la muestra con `VITE_ENABLE_RECLAMOS=true`. | 2 |
+| **§4 `StorefrontLayout` y Modo Auth Aislado (`/restablecer`)** | 1) Modo estándar `guest`: skip link `<a href="#main-content">Saltar al contenido principal</a>`, marca `"Botica la Luz"` (`/`), `<nav aria-label="Navegación principal">` (`"Catálogo"`, `"Leer receta"`), contador `"Carrito: 2"` con `aria-live="polite"`, `"Iniciar sesión"`, `"Registrarme"`, sin `"Mis reclamos"`, drawer móvil (`aria-expanded` + `Escape`) y `<footer>`.<br>2) Fallback contador carrito (`DP-4b`): error `500` en `GET /api/v1/carrito` muestra `"Carrito: 0"` sin bloquear.<br>3) `cliente` autenticado: `usuario.email`, `"Cerrar sesión"` (`clearSession()`), `"Mis reclamos"` (`/reclamos`) solo si `VITE_ENABLE_RECLAMOS=true`, sin `"Panel operativo"`.<br>4) Roles operativos (`admin`/`supervisor` → `/backoffice/reportes`; `motorizado` → `/despacho`): muestran `"Panel operativo"` y NO muestran `"Mis reclamos"`.<br>5) Modo enfocado `/checkout`: marca `"Botica la Luz"`, `"Volver al carrito"` (`/carrito`), indicador Stripe, sin `nav[aria-label="Navegación principal"]`.<br>6) Auth Aislado `/restablecer`: marca textual `"Botica la Luz"`, `<main id="main-content">`, sin `<nav>` ni enlaces hacia tienda. | 6 |
+| **§5 `BackofficeLayout` RBAC estricto y `/salud` (`DP-4a`)** | 1) `admin` en `/backoffice/reportes`: `"Despacho"`, `"Inventario"`, `"Reportes"`, `"Estado del sistema"`, `"Ver tienda pública"`, **sin** `"Hoja de ruta"` (`DT-07.2`), `"Reclamos"` condicionado a flag, topbar con email/rol/`"Cerrar sesión"` y drawer móvil (`aria-expanded` + `Escape`).<br>2) `admin` en `/despacho` → `403 Acceso restringido` (`role="alert"`) + enlace `/backoffice/reportes`.<br>3) `supervisor`: solo `"Reportes"`, `"Estado del sistema"` y `"Ver tienda pública"`; `403` + `/backoffice/reportes` en `/backoffice/despacho`, `/backoffice/inventario`, `/backoffice/reclamos` y `/despacho`.<br>4) `motorizado`: solo `"Hoja de ruta"` (`/despacho`) y `"Ver tienda pública"` (`/`), sin `/backoffice/*` ni `/salud`; `403` + `/despacho` en `/backoffice/*`.<br>5) `guest` y `cliente` en `/backoffice/reportes` y `/despacho`: `403 Acceso restringido` + enlace `/login` (`guest`) o `/catalogo` (`cliente`).<br>6) `/salud` (`DP-4a`): dentro de `BackofficeLayout` para `admin`; standalone sin `403` ni sidebar Backoffice para `guest`, `cliente` y `motorizado`. | 6 |
+| **§6 Hidratación `GET /api/v1/auth/me`** | 1) Sin token: no llama `/api/v1/auth/me`, `usuario: null`.<br>2) Token válido (`200 OK`): envía `Authorization: Bearer <token>`, hidrata `useAuthStore` y evita `403` prematuro en `/backoffice/reportes` mientras resuelve.<br>3) Token inválido/expirado (`401`): ejecuta `clearSession()` y limpia `localStorage`.<br>4) Error de red: termina hidratación sin romper el árbol (`usuario: null`). | 4 |
+| **§7 `React.lazy` + `<Suspense>` y cero `<main>` anidados** | 1) `App.tsx` usa `lazy()` (`React.lazy`) para las 7 vistas de Backoffice/operación (`BackofficeDespacho`, `BackofficeInventario`, `ProductoForm`, `BackofficeReclamos`, `BackofficeReportes`, `Despacho`, `HealthStatus`) y `<Suspense>` con `role="status"`.<br>2) En 12 escenarios cubriendo todos los Shells (`/`, `/catalogo`, `/carrito`, `/login`, `/checkout`, `/restablecer`, `/salud` guest, `/salud` admin, `/backoffice/reportes`, `/backoffice/inventario`, `/backoffice/despacho`, `/despacho`): `querySelectorAll('main').length === 1` (`<= 1` en `/salud` standalone) y `querySelector('main main') === null`. | 2 |
+
+---
+
+## 3. Cómo se corren las pruebas
+
+Suite completa del proyecto (17 archivos base + caracterización + Fase 0 = 19 archivos / 119 tests):
 
 ```powershell
 cd frontend
 npm test
 ```
 
-Solo caracterización `KAN-19`:
+Por etapa:
 
 ```powershell
 cd frontend
 npx vitest run tests/Kan19Caracterizacion.test.tsx
+npx vitest run tests/Kan19Fase0.test.tsx
 ```
 
 ---
 
-## 3. Evidencia de ejecución en verde (antes del DEV)
+## 4. Evidencia de ejecución
+
+### 4.1 Paso 1 — Caracterización en verde (antes del DEV, commit `ca6da57`)
 
 ```text
 > frontend@0.1.0 test
 > vitest run --maxWorkers=2
 
-
- RUN  v5.1.2 C:/Temp2/Ecommerce-carrito-de-venta/frontend
-
- ✓ tests/Carrito.test.tsx (5 tests) 671ms
-   ✓ HU-05 /carrito — ofertas, cantidades y totales (3)
-     ✓ muestra ofertas primero y productos regulares después 319ms
- ✓ tests/DetalleProducto.test.tsx (6 tests) 549ms
- ✓ tests/Despacho.test.tsx (4 tests) 662ms
- ✓ tests/Receta.test.tsx (5 tests) 11121ms
-   ✓ HU-06 Lectura de receta (OCR) (5)
-     ✓ sube el archivo, sondea el job y en completado vuelve al carrito 1633ms
-     ✓ requiere_validacion abre la validación asistida 3083ms
-     ✓ sin_stock muestra la alerta con el faltante sin redirigir 3078ms
-     ✓ error muestra el mensaje de reintento 3065ms
- ✓ tests/Checkout.test.tsx (4 tests) 1008ms
-   ✓ HU-07 /checkout — pago con Stripe Elements (4)
-     ✓ pago exitoso: Procesando pago... y confirmación con número BL y monto 593ms
- ✓ tests/BackofficeDespacho.test.tsx (4 tests) 697ms
-   ✓ HU-08 /backoffice/despacho — buzón y asignación (4)
-     ✓ muestra el buzón agrupado por zona con los pedidos registrados 301ms
- ✓ tests/Catalogo.test.tsx (7 tests) 732ms
- ✓ tests/ReportesBackoffice.test.tsx (4 tests) 696ms
- ✓ tests/Login.test.tsx (3 tests) 525ms
-   ✓ HU-01 /login — contrato CONTRATO-HU-01.md v1 (3)
-     ✓ renderiza inputs email/password y boton "Iniciar sesion" 349ms
- ✓ tests/Restablecer.test.tsx (3 tests) 354ms
- ✓ tests/InventarioContingencia.test.tsx (5 tests) 953ms
- ✓ tests/Registro.test.tsx (3 tests) 301ms
- ✓ tests/Activacion.test.tsx (3 tests) 357ms
- ✓ tests/Reclamos.test.tsx (5 tests) 642ms
-   ✓ HU-09 formulario /reclamos/nuevo — registro con evidencias (2)
-     ✓ precarga el pedido y exige selector de producto, motivo y las dos evidencias 302ms
- ✓ tests/Recuperar.test.tsx (2 tests) 265ms
- ✓ tests/HU02Login.test.tsx (1 test) 255ms
- ✓ tests/Kan19Caracterizacion.test.tsx (12 tests) 437ms
- ✓ tests/HealthStatus.test.tsx (4 tests) 215ms
-
  Test Files  18 passed (18)
       Tests  80 passed (80)
-   Start at  22:01:57
-   Duration  40.74s (environment 50%, tests 29%, import 20%, worker 1%, transform 1%)
+   Duration  40.74s
 ```
 
+### 4.2 Paso 2 — Validación de compilación y recolección de `Kan19Fase0.test.tsx` (en paralelo con DEV)
+
+```text
+cd frontend
+npx vitest run tests/Kan19Fase0.test.tsx
+
+ Test Files  1 failed (1)
+      Tests  21 failed | 18 passed (39)
+   Duration  19.41s
+```
+
+> **Nota (`PLAYBOOK-TESTER.md`):** Los 39 tests compilan y recolectan sin errores de sintaxis ni de entorno. Las 21 fallas actuales corresponden a partes de Fase 0 todavía en construcción en paralelo por el DEV y **no se interpretan ni reportan como hallazgo**; la evaluación final corresponde al LEAD en `veredicto` cuando el DEV haya entregado.
+
 ---
 
-## 4. `NO VERIFICADO` y alcance diferido al Paso 2
+## 5. `NO VERIFICADO` y supuestos de caja negra
 
-- **Casos `NO VERIFICADO` en Paso 1:** Ninguno. Todos los casos de *Comportamiento que no cambia* del contrato `v1.0` quedaron cubiertos y verificados en verde contra el código actual.
-- **Paso 2 (`DP-3`):** No se escribieron aún pruebas del *Comportamiento nuevo observable (Fundación Fase 0)* (tokens CSS, 8 primitivas UI + `PRODUCT_PLACEHOLDER_URL`, `StorefrontLayout`, `BackofficeLayout` RBAC, `VITE_ENABLE_RECLAMOS`, hidratación `GET /api/v1/auth/me`, `React.lazy` + `<Suspense>` y cero `<main>` anidados); irán en `frontend/tests/Kan19Fase0.test.tsx` durante el Paso 2 en paralelo con el DEV.
+- **`NO VERIFICADO` en pruebas automatizadas de Vitest/jsdom:**
+  - Generación física de archivos `.woff2` y múltiples chunks JS separados en `frontend/dist/assets/` tras `npm run build` (requiere ejecución de build en `veredicto`: `cd frontend && npm run build`).
+  - Auditoría de dependencias `npm audit --audit-level=high` tras la instalación de los 3 paquetes nuevos (se verifica con comando en `veredicto`: `cd frontend && npm audit --audit-level=high`).
+  - Reglas de tamaño táctil computado (`44px`) en viewport móvil `375px` y scroll horizontal visual real en navegador (`jsdom` no calcula layout CSS de CSS Modules).
+- **Supuestos de interfaz no fijados literalmente en el contrato (documentados para `veredicto`):**
+  1. `DataTable`: el contrato no nombra props `columns`/`rows`; se prueba como contenedor semántico envolviendo `<thead>` y `<tbody>` vía `children`.
+  2. Tokens semánticos §2.3–§2.5 en `tokens.css`: dado que los nombres exactos de variables para negocio/estados/feedback no están en *Nombres que no se negocian*, se validan por presencia de sus valores hex exactos WCAG AA de `DESIGN-SYSTEM.md` §2.3–§2.5; los tokens listados en *Nombres que no se negocian* sí se validan por nombre y valor exactos.
+  3. `--space-1`..`--space-12`: se aceptan tanto equivalentes en `px` (`4px`..`48px`) como en `rem` (`0.25rem`..`3rem`) según `DESIGN-SYSTEM.md` §4.1.
+  4. `PRODUCT_PLACEHOLDER_URL`: se acepta tanto `data:image/svg+xml,...` como ruta local `.svg` empaquetada por Vite, siempre sin `http(s)://` ni `placehold.co`.
 
 ---
 
-## 5. Alcance respetado
+## 6. Alcance respetado
 
-- Solo se crearon/editaron rutas asignadas a `TESTER` según `AGENTS.md` y `CONTRATO-KAN-19.md`:
-  - `frontend/tests/Kan19Caracterizacion.test.tsx`
-  - `informes/TESTER-KAN-19.md`
-- No se tocó `frontend/src/**`, `backend/**`, `SECURITY-REPORT.md` ni ningún archivo fuera de ruta.
+- Rutas creadas/actualizadas exclusivamente dentro de la propiedad del rol `TESTER`:
+  - `frontend/tests/Kan19Caracterizacion.test.tsx` (Paso 1)
+  - `frontend/tests/Kan19Fase0.test.tsx` (Paso 2)
+  - `informes/TESTER-KAN-19.md` (Pasos 1 y 2)
+- No se leyó ni modificó código en curso del DEV (`frontend/src/**`), ni `frontend/package.json`, `frontend/package-lock.json`, `backend/**` ni `SECURITY-REPORT.md`.
 - No se realizó `push` ni `merge`.
