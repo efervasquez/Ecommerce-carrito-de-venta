@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { AlertBanner, Button, Card, Input } from '../components/ui';
+import { AlertBanner, AuthSplitCard, Button, Input } from '../components/ui';
 import { PageMain } from '../layouts/ShellContext';
 import { ApiError, solicitarRegistro } from '../services/auth';
 import styles from './Registro.module.css';
@@ -46,7 +46,10 @@ export const Registro: React.FC = () => {
 
   return (
     <PageMain className={styles.page}>
-      <Card as="section" className={styles.card}>
+      <AuthSplitCard
+        brandTitle="Crea tu cuenta en segundos"
+        brandDescription="Solo pedimos tu correo electrónico, protegiendo tu privacidad desde el primer paso."
+      >
         <div className={styles.header}>
           <p className={styles.eyebrow}>
             <ShieldCheck size={16} strokeWidth={1.75} aria-hidden={true} />
@@ -93,7 +96,7 @@ export const Registro: React.FC = () => {
             </Link>
           </div>
         </div>
-      </Card>
+      </AuthSplitCard>
     </PageMain>
   );
 };

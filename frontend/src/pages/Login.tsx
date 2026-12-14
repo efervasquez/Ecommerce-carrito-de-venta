@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, Lock } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertBanner, Button, Card, Input } from '../components/ui';
+import { AlertBanner, AuthSplitCard, Button, Input } from '../components/ui';
 import { PageMain } from '../layouts/ShellContext';
 import { ApiError, login } from '../services/auth';
 import { useAuthStore } from '../store/useAuthStore';
@@ -63,7 +63,10 @@ export const Login: React.FC = () => {
 
   return (
     <PageMain className={styles.page}>
-      <Card as="section" className={styles.card}>
+      <AuthSplitCard
+        brandTitle="Bienvenido de vuelta a Botica la Luz"
+        brandDescription="Accede de forma segura para continuar tu compra, consultar tu carrito o gestionar tus pedidos."
+      >
         <div className={styles.header}>
           <p className={styles.eyebrow}>
             <Lock size={16} strokeWidth={1.75} aria-hidden={true} />
@@ -131,7 +134,7 @@ export const Login: React.FC = () => {
             </Link>
           </p>
         </div>
-      </Card>
+      </AuthSplitCard>
     </PageMain>
   );
 };

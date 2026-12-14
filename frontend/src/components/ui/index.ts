@@ -25,4 +25,7 @@ export type { MetricCardProps } from './MetricCard';
 export { BrandLogo } from './BrandLogo';
 export type { BrandLogoProps, BrandLogoSize, BrandLogoVariant } from './BrandLogo';
 
+export { AuthSplitCard } from './AuthSplitCard';
+export type { AuthSplitCardProps } from './AuthSplitCard';
+
 export { PRODUCT_PLACEHOLDER_URL } from './placeholder';
