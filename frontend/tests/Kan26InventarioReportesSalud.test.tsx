@@ -421,7 +421,7 @@ describe('KAN-26 [UX-T08] Fase 3B — Inventario (HU-10), Reportería CQRS (HU-1
 
       // Tablas semánticas preservadas
       expect(container.querySelectorAll('table').length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByText('Unidades vendidas')).not.toBeNull();
+      expect(screen.getByRole('columnheader', { name: 'Unidades vendidas' })).not.toBeNull();
 
       // Barras proporcionales decorativas (SVG o div/span no-lucide con aria-hidden="true")
       const decorativeBars = Array.from(container.querySelectorAll('[aria-hidden="true"]')).filter(

@@ -16,12 +16,12 @@
 | **§1 `BackofficeInventario` — Lectura inicial de `?q=` desde URL** | `1. Inventario contingencia (/backoffice/inventario)` › `lee ?q= desde URL al montar y precarga la búsqueda inicial` | Escrita y validada (**PASS**) |
 | **§2 `ProductoForm` — Preview en vivo de `imagen_url` (`referrerPolicy="no-referrer"`, `https://`/`data:image/`, bloqueo `http://`/`javascript:`)** | `2. Formulario de producto — ProductoForm.tsx` › `vista previa en vivo de imagen_url con referrerPolicy="no-referrer" para https:// y data:image/, bloqueando http:// y javascript:` | Escrita y validada (**PASS**) |
 | **§2 `ProductoForm` — Sin campo de ajuste de stock en modo edición (`§3.2 #8`)** | `2. Formulario de producto — ProductoForm.tsx` › `en modo edición NO renderiza campo de ajuste de stock (§3.2 #8 diferido)` | Escrita y validada (**PASS**) |
-| **§3 `BackofficeReportes` — Atajos `"Hoy"`, `"Últimos 7 días"` y `"Mes actual"` + `"Solo lectura · CQRS"`** | `3. Reportería CQRS (/backoffice/reportes)` › `atajos "Hoy", "Últimos 7 días" y "Mes actual" actualizan fechas y consultan GET ventas; incluye etiqueta Solo lectura CQRS` | Escrita (pendiente cierre DEV en `veredicto`) |
-| **§3 `BackofficeReportes` — Barras proporcionales SVG/CSS puro (`aria-hidden="true"`) junto a tablas semánticas** | `3. Reportería CQRS (/backoffice/reportes)` › `renderiza barras proporcionales SVG/CSS puro (aria-hidden="true") en Balance de pedidos y Mayor rotación junto a tablas semánticas` | Escrita (pendiente cierre DEV en `veredicto`) |
-| **§3 `BackofficeReportes` — Enlace rápido `/backoffice/inventario?q=...` solo para `admin` y oculto para `supervisor`** | `3. Reportería CQRS (/backoffice/reportes)` › `enlace rápido /backoffice/inventario?q=... visible SOLO para rol admin y OCULTO para rol supervisor` | Escrita (pendiente cierre DEV en `veredicto`) |
-| **§3 `ADR-0020` — Cero librerías BI (`recharts`, `chart.js`, `d3`, `apexcharts`) en `package.json`** | `3. Reportería CQRS (/backoffice/reportes)` › `frontend/package.json no incorpora librerías BI (recharts, chart.js, d3, apexcharts)` | Escrita y validada (**PASS**) |
-| **§4 `HealthStatus` — Conserva `data-testid` obligatorios y renderiza sin estilos inline** | `4. Estado del sistema (/salud)` › `conserva todos los data-testid obligatorios y renderiza sin estilos inline` | Escrita (pendiente cierre DEV en `veredicto`) |
-| **Arquitectura UI (`ADR-0021`) — Cero `const styles`, CSS Modules, cero `import * lucide-react` en los 4 archivos** | `5. Arquitectura UI ADR-0021...` › `elimina const styles inline, usa CSS Modules (*.module.css) y cero import * lucide-react` | Escrita (pendiente cierre DEV en `veredicto`) |
+| **§3 `BackofficeReportes` — Atajos `"Hoy"`, `"Últimos 7 días"` y `"Mes actual"` + `"Solo lectura · CQRS"`** | `3. Reportería CQRS (/backoffice/reportes)` › `atajos "Hoy", "Últimos 7 días" y "Mes actual" actualizan fechas y consultan GET ventas; incluye etiqueta Solo lectura CQRS` | **PASS** |
+| **§3 `BackofficeReportes` — Barras proporcionales SVG/CSS puro (`aria-hidden="true"`) junto a tablas semánticas** | `3. Reportería CQRS (/backoffice/reportes)` › `renderiza barras proporcionales SVG/CSS puro (aria-hidden="true") en Balance de pedidos y Mayor rotación junto a tablas semánticas` | **PASS** *(corregida en Arbitraje Vuelta 1)* |
+| **§3 `BackofficeReportes` — Enlace rápido `/backoffice/inventario?q=...` solo para `admin` y oculto para `supervisor`** | `3. Reportería CQRS (/backoffice/reportes)` › `enlace rápido /backoffice/inventario?q=... visible SOLO para rol admin y OCULTO para rol supervisor` | **PASS** |
+| **§3 `ADR-0020` — Cero librerías BI (`recharts`, `chart.js`, `d3`, `apexcharts`) en `package.json`** | `3. Reportería CQRS (/backoffice/reportes)` › `frontend/package.json no incorpora librerías BI (recharts, chart.js, d3, apexcharts)` | **PASS** |
+| **§4 `HealthStatus` — Conserva `data-testid` obligatorios y renderiza sin estilos inline** | `4. Estado del sistema (/salud)` › `conserva todos los data-testid obligatorios y renderiza sin estilos inline` | **PASS** |
+| **Arquitectura UI (`ADR-0021`) — Cero `const styles`, CSS Modules, cero `import * lucide-react` en los 4 archivos** | `5. Arquitectura UI ADR-0021...` › `elimina const styles inline, usa CSS Modules (*.module.css) y cero import * lucide-react` | **PASS** |
 
 ### No-regresión de pruebas existentes (sin modificar)
 
@@ -51,23 +51,35 @@ npm test
 
 ---
 
-## 3. Evidencia de compilación y ejecución en paralelo con DEV
+## 3. Evidencia de ejecución
+
+### 3.1 Corrida inicial en paralelo con DEV (commit `31ca8da`)
+
+```text
+Test Files  1 failed | 3 passed (4)
+     Tests  5 failed | 18 passed (23)
+  Duration  5.62s
+```
+
+### 3.2 Arbitraje — Vuelta 1 (corrección de prueba y corrida 100 % en verde)
+
+- **Hallazgo arbitrado por LEAD:** En `frontend/tests/Kan26InventarioReportesSalud.test.tsx:424` (grupo 3, `BackofficeReportes`), `screen.getByText('Unidades vendidas')` lanzó `getMultipleElementsFoundError` porque la spec exige simultáneamente el KPI `"Unidades vendidas"` en *Ventas y facturación* y el encabezado de columna `<th>Unidades vendidas</th>` en *Mayor rotación*.
+- **Corrección aplicada (solo en la prueba, sin tocar código del DEV):** reemplazada por `screen.getByRole('columnheader', { name: 'Unidades vendidas' })`.
+- **Evidencia en verde:**
 
 ```text
 cd frontend
 npx vitest run tests/Kan26InventarioReportesSalud.test.tsx tests/InventarioContingencia.test.tsx tests/ReportesBackoffice.test.tsx tests/HealthStatus.test.tsx
 
- ✓ tests/HealthStatus.test.tsx (4 tests) 222ms
- ✓ tests/ReportesBackoffice.test.tsx (4 tests) 596ms
- ✓ tests/InventarioContingencia.test.tsx (5 tests) 1126ms
- ❯ tests/Kan26InventarioReportesSalud.test.tsx (10 tests | 5 failed) 2343ms
+ ✓ tests/HealthStatus.test.tsx (4 tests) 622ms
+ ✓ tests/ReportesBackoffice.test.tsx (4 tests) 922ms
+ ✓ tests/InventarioContingencia.test.tsx (5 tests) 1064ms
+ ✓ tests/Kan26InventarioReportesSalud.test.tsx (10 tests) 1109ms
 
- Test Files  1 failed | 3 passed (4)
-      Tests  5 failed | 18 passed (23)
-   Duration  5.62s
+ Test Files  4 passed (4)
+      Tests  23 passed (23)
+   Duration  4.14s
 ```
-
-> **Nota (`PLAYBOOK-TESTER.md`):** Los 10 tests compilan y recolectan sin errores. Las 5 fallas actuales corresponden a `BackofficeReportes.tsx` y `HealthStatus.tsx` aún en desarrollo en paralelo por el DEV y **no se interpretan ni reportan como hallazgo**; se juzgan en `veredicto` tras la entrega del DEV.
 
 ---
 
