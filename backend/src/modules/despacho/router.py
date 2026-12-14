@@ -17,6 +17,7 @@ from src.modules.despacho.schemas import (
     AsignacionResponse,
     EstadoPedidoInput,
     HistorialEstadoItem,
+    MotorizadoItem,
     PedidoDespachoItem,
     ZonaDespachoResumen,
 )
@@ -44,6 +45,15 @@ async def listar_pedidos(
         actor_id=principal.usuario_id,
         rol=principal.rol,
     )
+
+
+@router.get("/motorizados", response_model=list[MotorizadoItem])
+async def listar_motorizados(
+    principal: Principal = Depends(require_admin),
+    session: AsyncSession = Depends(get_db_session),
+    service: DespachoService = Depends(get_despacho_service),
+) -> list[MotorizadoItem]:
+    return await service.listar_motorizados(session)
 
 
 @router.get("/zonas", response_model=list[ZonaDespachoResumen])

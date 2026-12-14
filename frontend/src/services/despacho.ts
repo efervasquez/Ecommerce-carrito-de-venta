@@ -31,10 +31,18 @@ export interface AsignacionResponse {
   asignados: string[];
 }
 
+export interface MotorizadoItem {
+  id: number;
+  email: string;
+  rol: string;
+}
+
 export interface HistorialEstado {
   estado_anterior: string | null;
   estado_nuevo: string;
   usuario_id: number | null;
+  usuario_email?: string | null;
+  usuario_rol?: string | null;
   timestamp: string;
 }
 
@@ -79,6 +87,10 @@ export function getPedidos(params?: {
 
 export function getZonasDespacho(): Promise<ZonaDespachoResumen[]> {
   return request<ZonaDespachoResumen[]>('/despacho/zonas');
+}
+
+export function getMotorizados(): Promise<MotorizadoItem[]> {
+  return request<MotorizadoItem[]>('/despacho/motorizados');
 }
 
 export function asignarLote(payload: AsignacionInput): Promise<AsignacionResponse> {

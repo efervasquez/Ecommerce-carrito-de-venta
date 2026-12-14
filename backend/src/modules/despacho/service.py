@@ -19,6 +19,7 @@ from src.modules.despacho.schemas import (
     AsignacionResponse,
     EstadoPedidoInput,
     HistorialEstadoItem,
+    MotorizadoItem,
     PedidoDespachoItem,
     ZonaDespachoResumen,
 )
@@ -78,6 +79,20 @@ class DespachoService:
             stmt = stmt.where(Pedido.motorizado_id == actor_id)
         rows = (await session.execute(stmt)).all()
         return [self._item(pedido, distrito) for pedido, distrito in rows]
+
+    async def listar_motorizados(
+        self, session: AsyncSession
+    ) -> list[MotorizadoItem]:
+        stmt = (
+            select(Usuario.id, Usuario.email, Usuario.rol)
+            .where(Usuario.rol == "motorizado", Usuario.estado == "activo")
+            .order_by(Usuario.email.asc(), Usuario.id.asc())
+        )
+        rows = (await session.execute(stmt)).all()
+        return [
+            MotorizadoItem(id=int(uid), email=email, rol="motorizado")
+            for uid, email, _rol in rows
+        ]
 
     async def resumen_zonas(self, session: AsyncSession) -> list[ZonaDespachoResumen]:
         zonas = (
@@ -294,22 +309,25 @@ class DespachoService:
 
         filas = (
             await session.execute(
-                select(PedidoEstadoHistorial)
+                select(PedidoEstadoHistorial, Usuario.email, Usuario.rol)
+                .outerjoin(Usuario, PedidoEstadoHistorial.usuario_id == Usuario.id)
                 .where(PedidoEstadoHistorial.pedido_id == pedido.id)
                 .order_by(
                     PedidoEstadoHistorial.creado_en.asc(),
                     PedidoEstadoHistorial.id.asc(),
                 )
             )
-        ).scalars().all()
+        ).all()
         return [
             HistorialEstadoItem(
                 estado_anterior=fila.estado_anterior,
                 estado_nuevo=fila.estado_nuevo,
                 usuario_id=fila.usuario_id,
+                usuario_email=usuario_email,
+                usuario_rol=usuario_rol,
                 timestamp=fila.creado_en,
             )
-            for fila in filas
+            for fila, usuario_email, usuario_rol in filas
         ]
 
     async def _pedido_bloqueado(self, session: AsyncSession, numero: str) -> Pedido:

@@ -45,8 +45,16 @@ class EstadoPedidoInput(BaseModel):
     estado: EstadoPedidoManual
 
 
+class MotorizadoItem(BaseModel):
+    id: int
+    email: str
+    rol: Literal["motorizado"] = "motorizado"
+
+
 class HistorialEstadoItem(BaseModel):
     estado_anterior: Optional[str] = None
     estado_nuevo: str
     usuario_id: Optional[int] = None
+    usuario_email: Optional[str] = None
+    usuario_rol: Optional[str] = None
     timestamp: datetime
