@@ -661,10 +661,12 @@ describe('KAN-31 [SV2-B3] Bloque 3 — Catálogo grilla, filtros, orden, Toasts 
       mockCatalogoFetch([]);
       const Despacho = await importPage('Despacho');
       const vDesp = renderInRouter(<Despacho />, '/despacho', '/despacho');
-      const despEmpties = await screen.findAllByTestId('empty-state');
-      expect(
-        despEmpties.some((el) => el.textContent?.includes('No hay pedidos pendientes en la zona.')),
-      ).toBe(true);
+      await waitFor(() => {
+        const despEmpties = screen.getAllByTestId('empty-state');
+        expect(
+          despEmpties.some((el) => el.textContent?.includes('No hay pedidos pendientes en la zona.')),
+        ).toBe(true);
+      });
       vDesp.unmount();
 
       // 4) BackofficeDespacho sin pedidos
@@ -676,10 +678,12 @@ describe('KAN-31 [SV2-B3] Bloque 3 — Catálogo grilla, filtros, orden, Toasts 
       mockCatalogoFetch([]);
       const BackofficeDespacho = await importPage('BackofficeDespacho');
       const vBo = renderInRouter(<BackofficeDespacho />, '/backoffice/despacho', '/backoffice/despacho');
-      const boEmpties = await screen.findAllByTestId('empty-state');
-      expect(
-        boEmpties.some((el) => el.textContent?.includes('No hay pedidos para el filtro seleccionado.')),
-      ).toBe(true);
+      await waitFor(() => {
+        const boEmpties = screen.getAllByTestId('empty-state');
+        expect(
+          boEmpties.some((el) => el.textContent?.includes('No hay pedidos para el filtro seleccionado.')),
+        ).toBe(true);
+      });
       vBo.unmount();
     });
   });
