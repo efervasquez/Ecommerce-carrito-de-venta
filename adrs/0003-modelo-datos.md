@@ -20,7 +20,7 @@ de vida, pagos, reclamos, OCR y gestión manual de stock. El `AGENTS.md` §1 men
 
 Persistir en MySQL las entidades y relaciones:
 
-- **Usuario** (roles RBAC: cliente, motorizado, admin/farmacéutico/operador): email, password_hash, rol, estado (`pendiente_activacion`, `activo`, `suspendido`).
+- **Usuario** *(enmendado `v2`, Gate Humano `CC-01 v1.2` — 14/12/2026)*: **6 perfiles RBAC predefinidos** sin CRUD dinámico (`DUDA-01 = A`): `cliente`, `admin`, `supervisor`, `farmaceutico`, `operador`, `motorizado`. Campos de negocio mínimos (`DUDA-05 = A`, LPDP): `email`, `password_hash`, `rol`, `estado` (`pendiente_activacion`, `activo`, `suspendido`), `creado_en`; más **5 columnas técnicas/LPDP**: `consentimiento_datos_en` (`DATETIME NULL`), `debe_cambiar_password` (`BOOLEAN NOT NULL DEFAULT FALSE`), `token_version` (`INT NOT NULL DEFAULT 1`), `creado_por` (`BIGINT NULL`, FK → `usuarios.id` `ON DELETE SET NULL`), `actualizado_en` (`DATETIME NULL`) e índice compuesto `(rol, estado)`. No se crean tablas `roles_permisos` ni `auditoria_usuarios` en esta versión (`DUDA-01 = A`, `DUDA-08 = A`).
 - **Token** (ADR 0017): token_hash, tipo (`activacion`, `recuperacion`), usuario_id, expira_en, usado_en, creado_en.
 - **Categoría** y relación `Producto -> Categoría` (se incluye categoría aunque el PRD no la liste: la exige `AGENTS.md`).
 - **Producto**: nombre, fotos, componentes (principios activos), precio_regular, presentación, detalle, flag `requiere_receta`, `oferta_pct`, flag `precios_bajos`, contraindicaciones, precauciones, reacciones_adversas, métodos de entrega (`delivery`, `retiro`).
@@ -48,3 +48,4 @@ antes del registro), protegido por los límites de cantidad y rate limiting de A
 - El modelo cubre todos los flujos del PRD y el requisito de catálogo agrupado.
 - Trade-off: soportar carrito guest exige reconciliar la sesión guest con el usuario al autenticarse
   (merge de carrito) y aumenta la superficie a proteger contra abuso de reservas anónimas.
+- Enmienda `v2` (`HU-12` / `CC-01 v1.2`): mantener `rol` como columna sobre `usuarios` con 6 valores predefinidos y 5 columnas técnicas/LPDP evita migraciones de tablas dinámicas de permisos y preserva la minimización LPDP (`ADR-0015`); a cambio, agregar nuevos roles o historial consultable en UI quedará para una iteración futura.
