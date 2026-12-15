@@ -9,8 +9,6 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.database import get_db_session
-from src.modules.auth.models import Usuario
-from src.modules.auth.security import decode_access_token
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -62,6 +60,11 @@ async def resolve_principal(
     """
     if credentials is None or not credentials.credentials:
         raise HTTPException(status_code=401, detail=UNAUTHENTICATED)
+
+    # Importaciones diferidas para evitar ciclo core.rbac <-> modules.auth.__init__
+    # al ejecutar CLIs standalone como `python -m src.modules.despacho.seed`.
+    from src.modules.auth.models import Usuario
+    from src.modules.auth.security import decode_access_token
 
     try:
         payload = decode_access_token(credentials.credentials)

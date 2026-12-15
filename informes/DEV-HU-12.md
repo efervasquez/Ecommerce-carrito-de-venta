@@ -113,3 +113,15 @@
   - Suites backend que invocan `POST /api/v1/auth/registro` deben enviar `"acepta_tratamiento_datos": True` y contemplar `"debe_cambiar_password"` en `GET /api/v1/auth/me`.
   - `test_hu11_reportes_backoffice.py` debe reflejar el nuevo `FORBIDDEN_REPORTES` (`MD-02 A`) y acceso `200` para `farmaceutico` y `operador` (`PA-10`).
   - Suites frontend de `/registro` deben marcar `#acepta_tratamiento_datos` y `Kan19Fase0.test.tsx` debe reflejar el retiro de `DP-4a` en `/salud` (`DA-01 B`) y los nuevos menús de `BackofficeLayout`.
+
+---
+
+## 5. Vuelta 1 — Corrección de arbitraje LEAD (ciclo de importación en `python -m src.modules.despacho.seed`)
+
+- **Causa raíz:** `backend/src/core/rbac.py` importaba `Usuario` y `decode_access_token` de `src.modules.auth` a nivel de módulo. Al ejecutar `python -m src.modules.despacho.seed`, el paquete `src.modules.despacho.__init__` cargaba `despacho.auth` → `core.rbac` → `auth.__init__` → `auth.router` → `from src.core.rbac import Principal, require_authenticated`, produciendo `ImportError` circular.
+- **Corrección aplicada (`backend/src/core/rbac.py`):** se diferieron ambas importaciones dentro de `resolve_principal()`, eliminando la dependencia circular en tiempo de importación sin alterar las dependencias FastAPI (`Depends(get_db_session)`) ni la reutilización de sesión única `H-07`.
+- **Verificación:**
+  - `python -m src.modules.despacho.seed`: exit code `0` (`Usuarios sembrados (bootstrap): ninguno`).
+  - Importación aislada verificada en verde para los 10 módulos (`despacho.seed`, `despacho.auth`, `inventario.auth`, `reclamos.auth`, `reportes.auth`, `pagos.auth`, `usuarios.auth`, `carrito.router`, `auth.router`, `src.main`).
+  - Smoke end-to-end contra FastAPI + MySQL: **PASS**.
+
