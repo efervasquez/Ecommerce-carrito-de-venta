@@ -839,7 +839,7 @@ class TestPerfilesYMatrizRBAC:
 
                 # 4. Despacho Campo (H-01) -> exclusivo motorizado
                 for rol, (cli, hdr) in sessions.items():
-                    for url in (DESPACHO_PENDIENTES, DESPACHO_MIOS):
+                    for url in (f"{DESPACHO_PENDIENTES}?zona_id=1", DESPACHO_MIOS):
                         r = await cli.get(url, headers=hdr)
                         if rol == "motorizado":
                             assert r.status_code == 200, f"{rol} {url}: {r.text}"
@@ -927,7 +927,7 @@ class TestPerfilesYMatrizRBAC:
             assert zonas_resp.status_code == 200, zonas_resp.text
             zonas = zonas_resp.json()
             zona_list = zonas["items"] if isinstance(zonas, dict) and "items" in zonas else zonas
-            zona_id = int(zona_list[0]["id"]) if zona_list else 1
+            zona_id = int(zona_list[0].get("zona_id", zona_list[0].get("id", 1))) if zona_list else 1
 
             # Sembrar un pedido Registrado real en la zona para aislar la validacion H-04 del motorizado
             numero_pedido = f"BL-H04-{uuid.uuid4().hex[:6].upper()}"

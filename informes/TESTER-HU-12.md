@@ -113,3 +113,10 @@ Validado sintaxis y recolección sin errores (sin ejecutar contra implementació
 3. Independencia de RabbitMQ en tests no-AMQP (listado, baja lógica, `PA-08`, `H-02`, `PA-11 A`, `PA-12 A` API+MySQL+logs) y aislamiento de las 3 aserciones AMQP puras con `pytest.skip("NO VERIFICADO: RabbitMQ no disponible en 127.0.0.1:5672")` solo si el puerto `5672` no responde.
 4. `frontend/tests/BackofficeUsuarios.test.tsx`: clic explícito en botón `Buscar` (wireframe `HU-12-S1`) en el test de filtros, y `getAllByText(/propia cuenta|anti-lockout/i)` en el banner anti-lockout (título + cuerpo).
 5. `frontend/tests/Kan19Fase0.test.tsx`: actualización del mock `/auth/me` y `toEqual` en línea 1274 para incluir `debe_cambiar_password: false`.
+
+---
+
+## 5. Arbitraje LEAD — Vuelta 2 (ajustes aplicados)
+
+1. `backend/tests/test_hu12_usuarios_rbac.py` (`test_matriz_rbac_completa_6_roles_pa10_da04_h01`): añadido query param obligatorio `?zona_id=1` en `GET /api/v1/despacho/pedidos/pendientes` (`CONTRATO-HU-08`).
+2. `backend/tests/test_hu12_usuarios_rbac.py` (`test_h04_asignacion_despacho_rechaza_motorizado_suspendido_con_404`): lectura compatible `zona_list[0].get("zona_id", zona_list[0].get("id", 1))` para la respuesta de `GET /api/v1/despacho/zonas`.
