@@ -26,9 +26,10 @@ En el paso `Ejecutar suite Pytest`:
 
 ```diff
 -        run: pytest -q --color=no
-+        run: pytest -q --color=no --cov=src/core/rbac.py --cov=src/core/rate_limit.py --cov=src/modules/usuarios --cov=src/modules/auth --cov=src/modules/pagos --cov-report=term-missing --cov-fail-under=85
++        run: pytest -q --color=no --cov=src.core.rbac --cov=src.core.rate_limit --cov=src.modules.usuarios --cov=src.modules.auth --cov=src.modules.pagos --cov-report=term-missing --cov-fail-under=85
 ```
 
+- **Corrección post-arbitraje (LEAD)**: la primera versión usaba forma de archivo (`--cov=src/core/rbac.py`), que pytest-cov reporta como `module-not-imported`; se corrigió a forma de módulo (`src.core.rbac`), como en esta línea. Evidencia: CI run `49671142462` (71.83% agregado sin rbac/rate_limit; 333 passed, 15 skipped).
 - `--cov-fail-under=85` opera sobre el total agregado de los 5 objetivos (decisión `L-2`); `term-missing` reporta por módulo.
 - Rama sincronizada con `main` antes de editar (merge `bf3a676`, incluye #16/#17/#19 con actions en `v7`); no se tocó nada más del archivo.
 - No se ejecutó `pytest` local: hay una suite del TESTER corriendo en la MySQL compartida (`L-3`). La validación del gate es el CI al abrir el PR.
