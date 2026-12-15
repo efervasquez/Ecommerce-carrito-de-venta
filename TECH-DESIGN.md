@@ -18,8 +18,8 @@ y `AGENTS.md`.
 - **frontend/** — React 18 + Vite (S.P.A. responsive con virtual scrolling dinámico `measureElement` de `@tanstack/react-virtual`, CSS Modules + `tokens.css` WCAG AA, `lucide-react`, fuentes self-hosted sin CDN y code-splitting Storefront/Backoffice, ADR 0010 y ADR 0021).
   TanStack Query (estado de servidor) + Zustand (estado de cliente). Habla con el backend solo por REST `/api/v1`.
 - **backend/** — FastAPI (Python 3.12) monolito modular por capas
-  (`Handler/Route -> Controller -> Service -> Repository`), módulos: auth, catálogo, carrito,
-  pedidos, OCR, despacho, reclamos, inventario, reportes. Alojado en IIS 10 bajo `HttpPlatformHandler` atendiendo tráfico HTTP.
+  (`Handler/Route -> Controller -> Service -> Repository`), módulos: auth, usuarios (`HU-12`), catálogo, carrito,
+  pedidos, OCR, despacho, reclamos, inventario, reportes, más módulo transversal `core/rbac.py` para revalidación `S-05` contra MySQL (`DA-03 A1`). Alojado en IIS 10 bajo `HttpPlatformHandler` atendiendo tráfico HTTP.
 - **workers/** — consumidores async/await de RabbitMQ ejecutados como **Servicio de Windows supervisado 24/7 (vía NSSM)**
   en el mismo repositorio (`python -m src.workers.main`, ADR 0001, ADR 0007), desacoplados del ciclo de vida HTTP de IIS.
 - **infra/** — RabbitMQ (bus de eventos con colas separadas `email.critico` vs `email.auth`, DLQ y QoS prefetch, ADR 0007),
@@ -66,7 +66,7 @@ y `AGENTS.md`.
 ## Modelo de datos
 
 Entidades principales (ver ADR 0003):
-- `Usuario` (RBAC: cliente, motorizado, admin/farmacéutico/operador; estado `pendiente_activacion`, `activo`, `suspendido`).
+- `Usuario` (6 perfiles RBAC predefinidos sin CRUD dinámico: `cliente`, `admin`, `supervisor`, `farmaceutico`, `operador`, `motorizado`; estado `pendiente_activacion`, `activo`, `suspendido`; campos de negocio mínimos `email`, `rol`, `estado`, `creado_en` + 5 columnas técnicas/LPDP: `consentimiento_datos_en`, `debe_cambiar_password`, `token_version`, `creado_por`, `actualizado_en`; ver ADR 0003 v2).
 - `Token` (activación y recuperación, hash SHA-256 + tipo + expiración + cooldown anti-spam, ADR 0017).
 - `Categoria` y `Producto` (atributos comerciales y clínicos, flag `requiere_receta`).
 - `Stock` (disponible y reservado por producto).
@@ -81,12 +81,12 @@ Entidades principales (ver ADR 0003):
 ## Criterios de aceptación por flujo
 
 ### Autoregistro y recuperación de contraseña
-- [ ] Al ingresar solo un email válido y no registrado, se crea la cuenta con estado `pendiente_activacion` y se envía un link de activación por correo (Brevo/SendGrid, ADR 0018) con token opaco de un solo uso (ADR 0017).
-- [ ] Al hacer clic en el link de activación, el usuario accede a un formulario para crear su propia contraseña; el token se invalida tras el uso.
-- [ ] Un email ya registrado no crea cuenta duplicada y responde con el mismo HTTP 200 y mismo timing que un email no registrado (anti-enumeración).
-- [ ] El link de recuperación es de un solo uso, expira en 1 hora, invalida tokens anteriores y fuerza nueva contraseña.
-- [ ] Cooldown estricto: máximo 1 correo cada 15 minutos por email y máx. 3 solicitudes al día (ADR 0017).
-- [ ] Rate limiting perimetral en IIS de máximo 3 req/min por IP en endpoints de auth (ADR 0019).
+- [ ] Al ingresar email válido + confirmar explícitamente la casilla obligatoria sin pre-marcar de consentimiento informado LPDP (`acepta_tratamiento_datos: true`, texto estándar de Botica la Luz), se crea la cuenta `cliente` con estado `pendiente_activacion`, se persiste `consentimiento_datos_en` (UTC) sin bloquear cuentas históricas (`NULL` permitido) y se envía un link de activación por correo (Brevo/SendGrid, ADR 0018) con token opaco de un solo uso (ADR 0017).
+- [ ] Al hacer clic en el link de activación, el usuario accede a un formulario para crear su propia contraseña; el token se invalida tras el uso (rechazando cuentas `suspendido`).
+- [ ] Un email ya registrado no crea cuenta duplicada y responde con el mismo HTTP 200 y mismo timing que un email no registrado (anti-enumeración tras validar formulario).
+- [ ] El link de recuperación es de un solo uso, expira en 1 hora, invalida tokens anteriores, rechaza cuentas `suspendido`, fuerza nueva contraseña, limpia `debe_cambiar_password = false` (`PA-11 A`) e incrementa `token_version`.
+- [ ] Cooldown estricto: máximo 1 correo cada 15 minutos por email y máx. 3 solicitudes al día (ADR 0017), aplicable también a soporte administrativo de credenciales con `429` explícito (`PA-12 A`).
+- [ ] Rate limiting perimetral en IIS/backend de máximo 3 req/min por IP en endpoints POST de auth (incluido `/api/v1/auth/cambiar-contrasena`, ADR 0019).
 - [ ] Ninguna respuesta loguea la contraseña ni el token (correlación de trazabilidad solo por `correlation_id`).
 
 ### Búsqueda fuzzy y catálogo
@@ -131,17 +131,28 @@ Entidades principales (ver ADR 0003):
 - [ ] El backoffice permite alta y edición total de producto (todos los campos del PRD) y actualización directa de existencias.
 
 ### Reportería del Backoffice
-- [ ] El panel `/backoffice/reportes` y los endpoints `/api/v1/backoffice/reportes/{ventas,pedidos-balance,inventario-critico}` exponen totales de ventas por rango de fechas, balance de pedidos por estado e inventario crítico con control RBAC (`ADR-0020`).
+- [ ] El panel `/backoffice/reportes` y los endpoints `/api/v1/backoffice/reportes/{ventas,pedidos-balance,inventario-critico}` exponen totales de ventas por rango de fechas, balance de pedidos por estado e inventario crítico con control RBAC para `admin`, `supervisor`, `farmaceutico` y `operador` (`ADR-0020`, `PA-10`).
 
-## Puntos Abiertos resueltos (PRD v1.6 / v1.7 / v1.8)
+### Gestión Administrativa de Usuarios y Roles RBAC (`HU-12` / `CC-01 v1.2`)
+- [ ] Acceso exclusivo `admin` a `/backoffice/usuarios*` y `/api/v1/backoffice/usuarios*` + `/api/v1/backoffice/perfiles` (`401` sin sesión, `403` para cualquier rol distinto de `admin`), con protección anti-lockout (`SELECT ... FOR UPDATE`, bloquea auto-suspensión/auto-degradación y garantiza `≥ 1 admin` activo).
+- [ ] Catálogo oficial de 6 perfiles predefinidos sin CRUD dinámico (`DUDA-01 = A`): `admin` (total + exclusivo Usuarios), `supervisor` (Reportes + `/salud`), `farmaceutico` (Despacho + consulta Reclamos + Reportes), `operador` (Inventario/PA-02 + consulta Reclamos + Reportes), `motorizado` (Hoja de ruta `/despacho` + inspección campo), `cliente` (Storefront; rol inmutable en edición, `PA-08`). `/salud` restringido a `admin`/`supervisor` (`DA-01 B`).
+- [ ] Alta exclusiva de staff con contraseña inicial DP-2 (`bcrypt`, `estado = activo`, `debe_cambiar_password = true`) y cambio obligatorio en 1.er inicio de sesión (`/cambiar-contrasena` en `AuthIsolatedLayout`, `POST /api/v1/auth/cambiar-contrasena` emite nuevo JWT `LoginResponse` con `token_version` incrementado, `DA-02 A`).
+- [ ] Revocación inmediata `S-05` centralizada en `backend/src/core/rbac.py` reutilizando `Depends(get_db_session)` en los 7 puntos de acceso (`401` revocado/suspendido, `403` rol insuficiente o cambio clave pendiente, `DA-03 A1`), seed *bootstrap* no destructivo (`S-08`), logs JSON con `correlation_id` + `creado_por`/`actualizado_en`, validación `Zod` en frontend (`DA-06 A`) y cobertura `≥ 85%`.
+
+## Puntos Abiertos resueltos (PRD v1.6 / v1.7 / v1.8 / v1.9)
 
 - **PA-01 (reserva de stock):** **RESUELTO (v1.6).** TTL de reserva de **24 horas** con liberación automática por timeout/expiracion (ADR 0011).
-- **PA-02 ("Precios bajos"):** **RESUELTO (v1.6).** Asignación **manual** de la etiqueta por el operador/farmacéutico en la ficha del producto (sin regla calculada).
+- **PA-02 ("Precios bajos"):** **RESUELTO (v1.6 / alineado v1.9 `PA-10`).** Asignación **manual** de la etiqueta por el `operador` o `admin` en la ficha del producto desde `/backoffice/inventario` (sin regla calculada).
 - **PA-03 (OCR stock mixto):** **RESUELTO (v1.6).** Se **descarta la inserción parcial**; si falta cualquier medicamento, se suspende toda la receta y se alertan los faltantes (ADR 0008).
 - **PA-04 (reclamos):** **RESUELTO (v1.6).** Reclamos como **sub-flujo posterior manual** tras `Entregado`, sin estados adicionales (ADR 0003).
-- **PA-05 (reportería):** **RESUELTO (v1.6).** La Matriz de Reportería del Backoffice se incorpora al alcance mediante **RF-08** (ADR 0020).
+- **PA-05 (reportería):** **RESUELTO (v1.6 / alineado v1.9 `PA-10`).** La Matriz de Reportería del Backoffice se incorpora al alcance mediante **RF-08** para `admin`, `supervisor`, `farmaceutico` y `operador` (ADR 0020).
 - **PA-06 (reserva por tipo de sesión):** **RESUELTO (v1.7).** El cliente **guest** reserva solo al llegar al checkout; el **autenticado** reserva al agregar al carrito; ambos con TTL de 24h y liberación automática (RF-03.5, ADR 0016).
 - **PA-07 (parámetros anti-abuso de reserva):** **RESUELTO (v1.8).** Límites de cara al cliente (3 unidades/SKU, 10 productos guest) y controles técnicos (1 req/s con burst 5 al agregar, 3 inicios de checkout por minuto por IP, techo de 1 checkout guest activo con reservas o máx. 15 unidades por IP) (RF-03.6, ADR 0016).
+- **PA-08 (edición de rol `cliente` vs staff):** **RESUELTO (v1.9 / CC-01 v1.1).** El cambio de rol al editar aplica solo entre los 5 perfiles de staff; el rol `cliente` es inmutable.
+- **PA-09 (priorización `HU-12`):** **RESUELTO (v1.9 / CC-01 v1.1).** `HU-12` clasificada oficialmente como **`P0 / Must have`** para go-live real.
+- **PA-10 (alcance `farmaceutico` y `operador`):** **RESUELTO (v1.9 / CC-01 v1.1).** `farmaceutico` accede a Despacho + Reclamos (consulta) + Reportes; `operador` accede a Inventario (`PA-02`) + Reclamos (consulta) + Reportes; ambos sin acceso a `/salud` ni `/backoffice/usuarios`.
+- **PA-11 (`/restablecer` sobre staff con `debe_cambiar_password = true`):** **RESUELTO (Gate Humano ARCH 14/12/2026 — Opción A).** `/restablecer` limpia `debe_cambiar_password = false`, incrementa `token_version += 1` y actualiza `actualizado_en`.
+- **PA-12 (acciones admin de credenciales):** **RESUELTO (Gate Humano ARCH 14/12/2026 — Opción A).** Aplican cooldown de 15 min y tope de 3 envíos/24h (`ADR-0017`) devolviendo `429` explícito al `admin`, y `409 Conflict` + botón deshabilitado ante estados incompatibles.
 
 ## Riesgos técnicos restantes
 

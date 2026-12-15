@@ -31,10 +31,9 @@ transaccionales:
 2. **Refresco programado:** Un **job programado (Tarea de Windows)** recalcula los agregados fuera de
    horas pico (ej. cada 15 min para inventario crítico y cada hora/cierre de día para ventas),
    siguiendo el patrón de purga de ADR 0011.
-3. **Lecturas aisladas:** Los endpoints de reportería (`/api/v1/reportes/*`) leen **exclusivamente**
+3. **Lecturas aisladas:** Los endpoints de reportería (`/api/v1/backoffice/reportes/*`) leen **exclusivamente**
    las tablas materializadas, nunca las transaccionales, evitando contención con el checkout.
-4. **Acceso RBAC:** Limitado a roles `admin`/`farmacéutico`/`operador` (ADR 0004), con scopes propios
-   de reportería.
+4. **Acceso RBAC *(alineado en Gate Humano 14/12/2026 — `PA-10` / `CC-01 v1.2`)*:** Autorizado para los **4 perfiles oficiales** `admin`, `supervisor`, `farmaceutico` y `operador` (revalidados contra MySQL vía `core/rbac.py`, ADR 0004 v2).
 5. **Quiebre de stock oportuno:** El indicador de stock < 6 unidades se puede derivar del evento
    `catalogo.producto_modificado` (ADR 0006) además del refresco periódico, para alertas de
    reabastecimiento oportunas.

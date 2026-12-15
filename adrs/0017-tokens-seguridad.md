@@ -6,7 +6,7 @@ Aceptado
 
 ## Ámbito
 
-Historia de usuario — HU-01 (Autoregistro) y HU-02 (Recuperación de contraseña).
+Historia de usuario — HU-01 (Autoregistro), HU-02 (Recuperación de contraseña) y **HU-12** (Gestión de Usuarios y Roles RBAC, enmienda `v2` aprobada en Gate Humano 14/12/2026).
 
 ## Contexto
 
@@ -78,6 +78,14 @@ contraseña.
 
 Los tokens expirados o usados se purgan con una Tarea programada de Windows (misma estrategia que
 la purga de carritos, ADR 0011) cada 6 horas.
+
+### Extensión `v2` — Alta administrativa de staff, soporte de credenciales y *bootstrap* (`HU-12` / `CC-01 v1.2`, Gate Humano 14/12/2026)
+
+1. **Coexistencia con alta administrativa de staff (`DUDA-03 = B`, `DA-02 A`):** Las cuentas del staff de la botica creadas desde `/backoffice/usuarios` nacen en `estado = 'activo'` con contraseña inicial DP-2 hasheada en `bcrypt` (nunca enviada por correo ni registrada en logs) y `debe_cambiar_password = true`. En su primer inicio de sesión deben completar `POST /api/v1/auth/cambiar-contrasena` (protegido por rate limit `3 req/min/IP`), el cual exige una nueva contraseña DP-2 distinta de la inicial, limpia `debe_cambiar_password = false`, incrementa `token_version += 1` y retorna un nuevo JWT vigente (`LoginResponse`).
+2. **Interacción `/restablecer` con `debe_cambiar_password = true` (`PA-11 A`):** Si un usuario de staff con `debe_cambiar_password = true` completa el flujo `/restablecer` (`HU-02`), el backend limpia automáticamente `debe_cambiar_password = false`, incrementa `token_version += 1` y actualiza `actualizado_en`.
+3. **Soporte administrativo de credenciales (`PA-12 A`):** Los endpoints `POST /api/v1/backoffice/usuarios/{id}/reenviar-activacion` (solo `pendiente_activacion`) y `POST /api/v1/backoffice/usuarios/{id}/recuperar-contrasena` (solo `activo`) reutilizan la cola `email.auth` y **aplican el mismo cooldown de 15 min y tope de 3 envíos/24h (`C-04`)**, respondiendo **`429 Too Many Requests`** explícito al `admin` al exceder el límite y **`409 Conflict`** ante estados incompatibles (p. ej. cuenta `suspendido`).
+4. **Salvaguarda de cuentas suspendidas (`H-02`):** `activar_cuenta` rechaza cualquier usuario cuyo estado sea distinto de `pendiente_activacion`, y `restablecer_contrasena` rechaza cuentas con estado distinto de `activo` (bloqueando reactivaciones indebidas por enlaces emitidos antes de una suspensión) e incrementa `token_version += 1`.
+5. **Seed *bootstrap* no destructivo (`S-08`, `DUDA-09 = A`):** `backend/src/modules/despacho/seed.py` solo inserta la cuenta inicial si no existe previamente (nunca sobrescribe `rol`, `estado` ni `password_hash` modificados desde el Backoffice).
 
 ## Alternativas consideradas
 

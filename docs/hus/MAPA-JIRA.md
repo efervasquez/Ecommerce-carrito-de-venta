@@ -16,3 +16,4 @@
 | `HU-09` | `KAN-9` | HU-09: Gestión de reclamos por producto en mal estado, logística inversa en campo y política de cero reembolsos | `HUs/HU-09-logistica-inversa-reclamos-y-cambio-fisico.md` |
 | `HU-10` | `KAN-10` | HU-10: Módulo de contingencia para registro, edición integral de productos y ajuste manual de stock | `HUs/HU-10-modulo-contingencia-inventario-y-edicion-manual.md` |
 | `HU-11` | `KAN-11` | HU-11: Reportería y métricas del Backoffice para administradores y supervisores | `HUs/HU-11-reporteria-y-metricas-del-backoffice.md` |
+| `HU-12` | `Pendiente` | HU-12: Gestión administrativa de usuarios y roles (RBAC), segregación de staff y remediación de seguridad (`S-05` / `S-08`) | `HUs/HU-12-gestion-usuarios-y-roles-rbac.md` |

@@ -6,7 +6,7 @@
 
 ## Ámbito
 
-Transversal — arquitectura de interfaz de usuario, estilos, iconografía, tipografía, virtualización y empaquetado del frontend (`frontend/`) para las 22 rutas existentes (`frontend/src/App.tsx:40-64`). Complementa [ADR-0002](0002-stack-base.md), [ADR-0010](0010-estado-frontend.md), [ADR-0019](0019-seguridad-perimetral-iis.md) y [ADR-0020](0020-reporteria-backoffice.md) sin modificar ninguno de los ADRs `0001`–`0020`.
+Transversal — arquitectura de interfaz de usuario, estilos, iconografía, tipografía, virtualización y empaquetado del frontend (`frontend/`) para las 22 rutas base + **4 rutas nuevas de `HU-12`** (**26 rutas totales** en `frontend/src/App.tsx`: `/backoffice/usuarios`, `/backoffice/usuarios/nuevo`, `/backoffice/usuarios/:id/editar` y `/cambiar-contrasena`, enmendado en Gate Humano 14/12/2026). Complementa [ADR-0002](0002-stack-base.md), [ADR-0010](0010-estado-frontend.md), [ADR-0019](0019-seguridad-perimetral-iis.md) y [ADR-0020](0020-reporteria-backoffice.md).
 
 ## Contexto
 
@@ -42,8 +42,9 @@ Se propone adoptar las siguientes 6 reglas de arquitectura UI para el rediseño 
 ### 5. Virtualización dinámica en `Catalogo.tsx`, placeholders locales y code-splitting de Shells
 - Habilitar **`measureElement`** dinámico en `@tanstack/react-virtual` (`Catalogo.tsx:39-45`), aplicando `ref={virtualizer.measureElement}` y `data-index={virtualItem.index}` al contenedor de cada tarjeta y retirando el `height: virtualItem.size` fijo (`Catalogo.tsx:114`), manteniendo el scroll infinito continuo (`ADR-0010`) y compatibilidad con `Catalogo.test.tsx:135-169`.
 - Reemplazar las URLs externas `https://placehold.co/...` (`Catalogo.tsx:119`, `Carrito.tsx:48`) por un placeholder SVG local/data-URI sin tráfico externo.
-- Separar los 2 App Shells (`StorefrontLayout` y `BackofficeLayout` + `/restablecer` en modo Auth Aislado) preservando las 22 rutas de `App.tsx`, evitando `<main>` anidados y aplicando **`React.lazy` + `<Suspense>`** en `App.tsx` para que las vistas de Backoffice no engrosen el bundle inicial del Storefront (`RNF-01`).
-- Hidratar el estado de sesión en `useAuthStore` vía `GET /api/v1/auth/me` al montar si existe token en almacenamiento local (hasta la migración de `SECURITY-REPORT.md` `S-13`), filtrando el menú de `BackofficeLayout` estrictamente según los permisos efectivos del backend.
+- Separar los 2 App Shells (`StorefrontLayout` y `BackofficeLayout` + `/restablecer` y `/cambiar-contrasena` en modo `AuthIsolatedLayout`) cubriendo las **26 rutas** de `App.tsx`, evitando `<main>` anidados y aplicando **`React.lazy` + `<Suspense>`** en `App.tsx` para todas las vistas de Backoffice (incluidas las 3 de `/backoffice/usuarios*`) para no engrosar el bundle inicial del Storefront (`RNF-01`).
+- Hidratar el estado de sesión en `useAuthStore` vía `GET /api/v1/auth/me` (incluyendo `debe_cambiar_password`, redirigiendo obligatoriamente a `/cambiar-contrasena` cuando sea `true` y limpiando sesión automáticamente ante `401` por revocación `S-05`), filtrando el menú de `BackofficeLayout` estrictamente según los 6 roles oficiales (`PA-10`). **Enmienda `DA-01 B` (14/12/2026):** se retira la excepción standalone `DP-4a` de `/salud` en `BackofficeLayout.tsx`, restringiendo `/salud` exclusivamente a `admin` y `supervisor` (`403` para el resto de roles).
+- **Validación de formularios (`DA-06 A`, 14/12/2026):** incorporar `zod` en `frontend/package.json` para validar los formularios de `HU-12` y el delta LPDP de `/registro` en cumplimiento de `AGENTS.md §5` y `ADR-0004`.
 
 ### 6. Previews locales compatibles con la CSP vigente (`backend/web.config:43`)
 - Toda previsualización local de imágenes subidas por el usuario (`HU-06` receta, `HU-09` evidencias) usará `FileReader.readAsDataURL()` (`data:`, autorizado en `img-src 'self' data: https:`) en lugar de `URL.createObjectURL()` (`blob:`, bloqueado por la CSP actual), evitando relajar `ADR-0019`. Para archivos PDF se mostrará metadato (icono + nombre + tamaño) sin `<iframe>`/`blob:`.
@@ -82,4 +83,4 @@ Se propone adoptar las siguientes 6 reglas de arquitectura UI para el rediseño 
   - Las fuentes self-hosted (`Inter` + `JetBrains Mono`) añaden ~`55–80 KB` estáticos en la primera visita del navegador (mitigado con subset `latin`, `font-display: swap` y caché `immutable` en IIS).
   - `style-src` en `backend/web.config:43` conserva `'unsafe-inline'` por requisitos de Stripe Elements y estilos posicionales de `@tanstack/react-virtual` (mientras `script-src` permanece estricto sin `'unsafe-inline'`).
   - Requiere añadir artefacto de despliegue `frontend/web.config` (SPA fallback para las 22 rutas, MIME `font/woff2` explícito y cabeceras de caché/seguridad en IIS 10) antes del pase a producción.
-- **Estado de activación:** **Aceptado** el 13/12/2026 en Gate Humano (`DT-01`–`DT-08` aprobados con todas las recomendaciones por defecto) y registrado en `TECH-DESIGN.md`.
+- **Estado de activación:** **Aceptado** el 13/12/2026 en Gate Humano (`DT-01`–`DT-08` aprobados con todas las recomendaciones por defecto) y enmendado el **14/12/2026** en Gate Humano de `CC-01 v1.2` / `HU-12` (`DA-01 B`, `DA-02 A`, `DA-06 A`, 26 rutas).
