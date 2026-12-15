@@ -95,7 +95,9 @@ async def purge_email_queue() -> None:
 
 async def create_active_account(client) -> str:
     email = unique_email()
-    registration = await client.post(REGISTRO, json={"email": email})
+    registration = await client.post(
+        REGISTRO, json={"email": email, "acepta_tratamiento_datos": True}
+    )
     assert registration.status_code == 200, registration.text
     activation_event = await consume_email_event()
     activation = await client.post(

@@ -945,6 +945,7 @@ describe('KAN-19 Fase 0 — Fundación Design System y App Shells (CONTRATO-KAN-
       });
       expect(screen.getAllByRole('link', { name: 'Inventario' })[0].getAttribute('href')).toBe('/backoffice/inventario');
       expect(screen.getAllByRole('link', { name: 'Reportes' })[0].getAttribute('href')).toBe('/backoffice/reportes');
+      expect(screen.getAllByRole('link', { name: 'Usuarios y Perfiles' })[0].getAttribute('href')).toBe('/backoffice/usuarios');
       expect(screen.getAllByRole('link', { name: 'Estado del sistema' })[0].getAttribute('href')).toBe('/salud');
       expect(screen.getAllByRole('link', { name: 'Ver tienda pública' })[0].getAttribute('href')).toBe('/');
 
@@ -1016,12 +1017,14 @@ describe('KAN-19 Fase 0 — Fundación Design System y App Shells (CONTRATO-KAN-
       expect(screen.queryByRole('link', { name: 'Hoja de ruta' })).toBeNull();
       expect(screen.queryByRole('link', { name: 'Inventario' })).toBeNull();
       expect(screen.queryByRole('link', { name: 'Reclamos' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Usuarios y Perfiles' })).toBeNull();
       view.unmount();
 
       for (const disallowed of [
         '/backoffice/despacho',
         '/backoffice/inventario',
         '/backoffice/reclamos',
+        '/backoffice/usuarios',
         '/despacho',
       ]) {
         const v = renderAppAt(disallowed);
@@ -1100,45 +1103,108 @@ describe('KAN-19 Fase 0 — Fundación Design System y App Shells (CONTRATO-KAN-
       }
     });
 
-    it('/salud (DP-4a): usa BackofficeLayout para admin/supervisor y modo standalone sin 403 para guest/cliente/motorizado', async () => {
+    it('/salud (DA-01 B — retiro DP-4a): exclusivo admin/supervisor en BackofficeLayout; 403 Acceso restringido para guest, cliente, motorizado, farmaceutico y operador', async () => {
       vi.stubGlobal('fetch', buildDefaultFetchMock());
 
-      // Staff (admin) -> dentro de BackofficeLayout
-      useAuthStore.getState().setSession('tok-admin', {
-        id: 1,
-        email: 'admin@boticalaluz.pe',
-        rol: 'admin',
-      });
-      const adminView = renderAppAt('/salud');
-      await waitFor(() => {
-        expect(screen.queryByText(/mysql/i)).not.toBeNull();
-        expect(screen.getAllByRole('link', { name: 'Reportes' }).length).toBeGreaterThan(0);
-      });
-      expect(screen.queryByText(/403 Acceso restringido/i)).toBeNull();
-      adminView.unmount();
+      // Admin y supervisor -> dentro de BackofficeLayout sin 403
+      for (const staff of [
+        { token: 'tok-admin', user: { id: 1, email: 'admin@boticalaluz.pe', rol: 'admin' } },
+        { token: 'tok-sup', user: { id: 2, email: 'supervisor@boticalaluz.pe', rol: 'supervisor' } },
+      ]) {
+        useAuthStore.getState().clearSession();
+        localStorage.clear();
+        useAuthStore.getState().setSession(staff.token, staff.user);
+        const v = renderAppAt('/salud');
+        await waitFor(() => {
+          expect(screen.queryByText(/mysql/i)).not.toBeNull();
+          expect(screen.getAllByRole('link', { name: 'Reportes' }).length).toBeGreaterThan(0);
+        });
+        expect(screen.queryByText(/403 Acceso restringido/i)).toBeNull();
+        v.unmount();
+      }
 
-      // Standalone sin 403 para guest, cliente y motorizado
-      const standaloneRoles: Array<{ token: string; user: { id: number; email: string; rol: string } } | null> = [
-        null,
-        { token: 'tok-cli', user: { id: 4, email: 'cliente@boticalaluz.pe', rol: 'cliente' } },
-        { token: 'tok-moto', user: { id: 3, email: 'motorizado@boticalaluz.pe', rol: 'motorizado' } },
+      // Roles no autorizados en /salud -> 403 Acceso restringido con enlace de retorno por rol
+      const disallowedSalud: Array<{
+        session: { token: string; user: { id: number; email: string; rol: string } } | null;
+        expectedReturn: string;
+      }> = [
+        { session: null, expectedReturn: '/login' },
+        {
+          session: { token: 'tok-cli', user: { id: 4, email: 'cliente@boticalaluz.pe', rol: 'cliente' } },
+          expectedReturn: '/catalogo',
+        },
+        {
+          session: { token: 'tok-moto', user: { id: 3, email: 'motorizado@boticalaluz.pe', rol: 'motorizado' } },
+          expectedReturn: '/despacho',
+        },
+        {
+          session: { token: 'tok-qf', user: { id: 5, email: 'qf@boticalaluz.pe', rol: 'farmaceutico' } },
+          expectedReturn: '/backoffice/despacho',
+        },
+        {
+          session: { token: 'tok-op', user: { id: 6, email: 'op@boticalaluz.pe', rol: 'operador' } },
+          expectedReturn: '/backoffice/inventario',
+        },
       ];
 
-      for (const session of standaloneRoles) {
+      for (const { session, expectedReturn } of disallowedSalud) {
         useAuthStore.getState().clearSession();
         localStorage.clear();
         if (session) {
           useAuthStore.getState().setSession(session.token, session.user);
         }
         const v = renderAppAt('/salud');
-        await waitFor(() => {
-          expect(screen.queryByText(/mysql/i)).not.toBeNull();
-          expect(screen.queryByRole('button', { name: /actualizar estado/i })).not.toBeNull();
-        });
-        expect(screen.queryByText(/403 Acceso restringido/i)).toBeNull();
-        expect(screen.queryByRole('link', { name: 'Reportes' })).toBeNull();
+        const alert = await screen.findByRole('alert');
+        expect(alert.textContent).toContain('403 Acceso restringido');
+        expect(
+          screen.getAllByRole('link').some((a) => a.getAttribute('href') === expectedReturn),
+          `En /salud se esperaba retorno a ${expectedReturn}`,
+        ).toBe(true);
         v.unmount();
       }
+    });
+
+    it('farmaceutico y operador ven exactamente sus módulos PA-10 en BackofficeLayout', async () => {
+      vi.stubEnv('VITE_ENABLE_RECLAMOS', 'true');
+      vi.stubGlobal('fetch', buildDefaultFetchMock());
+
+      // Farmaceutico -> Despacho, Reclamos, Reportes, Ver tienda pública
+      useAuthStore.getState().setSession('tok-qf', {
+        id: 5,
+        email: 'qf@boticalaluz.pe',
+        rol: 'farmaceutico',
+      });
+      const vQf = renderAppAt('/backoffice/reportes');
+      await waitFor(() => {
+        expect(screen.getAllByRole('link', { name: 'Despacho' })[0].getAttribute('href')).toBe('/backoffice/despacho');
+      });
+      expect(screen.getAllByRole('link', { name: 'Reclamos' })[0].getAttribute('href')).toBe('/backoffice/reclamos');
+      expect(screen.getAllByRole('link', { name: 'Reportes' })[0].getAttribute('href')).toBe('/backoffice/reportes');
+      expect(screen.getAllByRole('link', { name: 'Ver tienda pública' })[0].getAttribute('href')).toBe('/');
+      expect(screen.queryByRole('link', { name: 'Inventario' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Usuarios y Perfiles' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Estado del sistema' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Hoja de ruta' })).toBeNull();
+      vQf.unmount();
+
+      // Operador -> Inventario, Reclamos, Reportes, Ver tienda pública
+      useAuthStore.getState().setSession('tok-op', {
+        id: 6,
+        email: 'op@boticalaluz.pe',
+        rol: 'operador',
+      });
+      const vOp = renderAppAt('/backoffice/reportes');
+      await waitFor(() => {
+        expect(screen.getAllByRole('link', { name: 'Inventario' })[0].getAttribute('href')).toBe('/backoffice/inventario');
+      });
+      expect(screen.getAllByRole('link', { name: 'Reclamos' })[0].getAttribute('href')).toBe('/backoffice/reclamos');
+      expect(screen.getAllByRole('link', { name: 'Reportes' })[0].getAttribute('href')).toBe('/backoffice/reportes');
+      expect(screen.getAllByRole('link', { name: 'Ver tienda pública' })[0].getAttribute('href')).toBe('/');
+      expect(screen.queryByRole('link', { name: 'Despacho' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Usuarios y Perfiles' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Estado del sistema' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Hoja de ruta' })).toBeNull();
+      vOp.unmount();
     });
   });
 

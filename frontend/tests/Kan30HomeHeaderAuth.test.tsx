@@ -440,9 +440,17 @@ describe('KAN-30 [SV2-B2] Bloque 2 — Home comercial, Header + CartDrawer, Foot
 
         if (name === 'Registro') {
           expect(
-            view.container.querySelectorAll('input'),
-            'Registro debe mantener exactamente 1 <input> (LPDP CA-1)',
+            view.container.querySelectorAll('input[type="email"]'),
+            'Registro debe mantener exactamente 1 <input type="email"> (LPDP CA-1)',
           ).toHaveLength(1);
+          expect(
+            view.container.querySelectorAll('input#acepta_tratamiento_datos[type="checkbox"]'),
+            'Registro debe incluir exactamente 1 checkbox LPDP #acepta_tratamiento_datos (delta HU-12)',
+          ).toHaveLength(1);
+          expect(
+            view.container.querySelectorAll('input'),
+            'Registro debe contener únicamente email + checkbox LPDP (sin campos PII extra)',
+          ).toHaveLength(2);
         }
 
         view.unmount();

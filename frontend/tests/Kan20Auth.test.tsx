@@ -19,6 +19,10 @@ const PAGES_DIR = path.resolve(__dirname, '../src/pages');
 
 const MSG_REGISTRO_OK =
   'Si el correo ingresado es válido, recibirás un enlace de activación en tu buzón.';
+const MSG_LPDP_TEXTO =
+  'Autorizo a Botica la Luz a usar y gestionar mi información personal (incluyendo su consulta por personal autorizado) conforme a la LPDP.';
+const MSG_LPDP_ERROR =
+  'Debes aceptar el uso de tu información personal (LPDP) para continuar con el registro.';
 const MSG_EMAIL_INVALIDO = 'Formato de correo electrónico inválido';
 const MSG_EMAIL_REQUERIDO = 'El campo email es requerido.';
 const MSG_ACTIVAR_OK = 'Cuenta activada exitosamente';
@@ -127,20 +131,32 @@ describe('KAN-20 [UX-T02] Fase 1A — Storefront Auth HU-01 (CONTRATO-KAN-20.md 
   // 2. REGISTRO (/registro)
   // =========================================================================
   describe('2. Registro rápido (/registro) — Registro.tsx', () => {
-    it('renderiza único campo email (LPDP CA-1), heading "Crear cuenta" y botón "Registrarme"', async () => {
+    it('renderiza único campo de texto email + checkbox obligatorio LPDP (HU-01 + delta HU-12), heading "Crear cuenta" y botón "Registrarme"', async () => {
       const { Component: Registro } = await importPage('Registro');
       const { container } = renderWithRouter(<Registro />, '/registro');
 
       expect(screen.getByRole('heading', { name: /Crear cuenta/i })).not.toBeNull();
 
       const allInputs = Array.from(container.querySelectorAll('input'));
-      expect(allInputs, 'Registro debe tener únicamente 1 campo de entrada (email)').toHaveLength(1);
+      expect(
+        allInputs,
+        'Registro debe tener únicamente 2 inputs: email + checkbox LPDP #acepta_tratamiento_datos',
+      ).toHaveLength(2);
 
-      const emailInput = allInputs[0] as HTMLInputElement;
-      expect(emailInput.id).toBe('email');
+      const emailInput = container.querySelector('input#email') as HTMLInputElement;
+      expect(emailInput).not.toBeNull();
       expect(emailInput.name).toBe('email');
       expect(emailInput.type).toBe('email');
       expect(emailInput.getAttribute('autocomplete')).toBe('email');
+
+      const lpdpCheckbox = container.querySelector(
+        'input#acepta_tratamiento_datos',
+      ) as HTMLInputElement;
+      expect(lpdpCheckbox).not.toBeNull();
+      expect(lpdpCheckbox.type).toBe('checkbox');
+      expect(lpdpCheckbox.name).toBe('acepta_tratamiento_datos');
+      expect(lpdpCheckbox.checked).toBe(false);
+      expect(screen.getByText(MSG_LPDP_TEXTO)).not.toBeNull();
 
       expect(screen.getByRole('button', { name: 'Registrarme' })).not.toBeNull();
     });
@@ -173,6 +189,28 @@ describe('KAN-20 [UX-T02] Fase 1A — Storefront Auth HU-01 (CONTRATO-KAN-20.md 
       ).toBe(true);
     });
 
+    it('sin marcar consentimiento LPDP bloquea envío sin llamar a fetch, marca aria-invalid y muestra role="alert"', async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      const { Component: Registro } = await importPage('Registro');
+      const { container } = renderWithRouter(<Registro />, '/registro');
+
+      const emailInput = container.querySelector('input#email') as HTMLInputElement;
+      const lpdpCheckbox = container.querySelector(
+        'input#acepta_tratamiento_datos',
+      ) as HTMLInputElement;
+
+      fireEvent.change(emailInput, { target: { value: 'consentimiento@boticalaluz.pe' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Registrarme' }));
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(lpdpCheckbox.getAttribute('aria-invalid')).toBe('true');
+      expect(
+        screen.getAllByRole('alert').some((el) => el.textContent?.includes(MSG_LPDP_ERROR)),
+      ).toBe(true);
+    });
+
     it('HTTP 200 muestra mensaje exacto anti-enumeración (ADR-0017) en role="status"', async () => {
       const fetchMock = vi.fn().mockResolvedValue({
         ok: true,
@@ -185,10 +223,19 @@ describe('KAN-20 [UX-T02] Fase 1A — Storefront Auth HU-01 (CONTRATO-KAN-20.md 
       const { container } = renderWithRouter(<Registro />, '/registro');
 
       const emailInput = container.querySelector('input#email') as HTMLInputElement;
+      const lpdpCheckbox = container.querySelector(
+        'input#acepta_tratamiento_datos',
+      ) as HTMLInputElement;
       fireEvent.change(emailInput, { target: { value: 'existente@boticalaluz.pe' } });
+      fireEvent.click(lpdpCheckbox);
       fireEvent.click(screen.getByRole('button', { name: 'Registrarme' }));
 
       await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(JSON.parse(String(init.body))).toEqual({
+        email: 'existente@boticalaluz.pe',
+        acepta_tratamiento_datos: true,
+      });
       const status = await screen.findByRole('status');
       expect(status.textContent).toContain(MSG_REGISTRO_OK);
     });
@@ -423,25 +470,29 @@ describe('KAN-20 [UX-T02] Fase 1A — Storefront Auth HU-01 (CONTRATO-KAN-20.md 
       expect(alerts.some((el) => el.textContent?.includes(MSG_LOGIN_401))).toBe(true);
     });
 
-    it('exporta getDefaultRouteForRole con mapeo exacto para los 4 roles y fallback', async () => {
+    it('exporta getDefaultRouteForRole con mapeo exacto para los 6 roles (PA-10, MD-01 A) y fallback', async () => {
       const { mod } = await importPage('Login');
       const getDefaultRouteForRole = (mod as any).getDefaultRouteForRole;
 
       expect(typeof getDefaultRouteForRole).toBe('function');
       expect(getDefaultRouteForRole('admin')).toBe('/backoffice/despacho');
       expect(getDefaultRouteForRole('supervisor')).toBe('/backoffice/reportes');
+      expect(getDefaultRouteForRole('farmaceutico')).toBe('/backoffice/despacho');
+      expect(getDefaultRouteForRole('operador')).toBe('/backoffice/inventario');
       expect(getDefaultRouteForRole('motorizado')).toBe('/despacho');
       expect(getDefaultRouteForRole('cliente')).toBe('/catalogo');
       expect(getDefaultRouteForRole('rol_desconocido')).toBe('/catalogo');
       expect(getDefaultRouteForRole('')).toBe('/catalogo');
     });
 
-    it('redirige tras login exitoso según el rol del usuario (admin, supervisor, motorizado, cliente y fallback)', async () => {
+    it('redirige tras login exitoso según el rol del usuario (6 roles y fallback)', async () => {
       const { Component: Login } = await importPage('Login');
 
       const roleExpectations = [
         { rol: 'admin', expected: '/backoffice/despacho' },
         { rol: 'supervisor', expected: '/backoffice/reportes' },
+        { rol: 'farmaceutico', expected: '/backoffice/despacho' },
+        { rol: 'operador', expected: '/backoffice/inventario' },
         { rol: 'motorizado', expected: '/despacho' },
         { rol: 'cliente', expected: '/catalogo' },
         { rol: 'otro_rol', expected: '/catalogo' },

@@ -43,6 +43,9 @@ MSG_PASSWORD_DEBIL = "La contraseña debe tener al menos 8 caracteres e incluir 
 MSG_NO_AUTENTICADO = "No autenticado o token inválido."
 MSG_TOKEN_EXPIRADO = "Token expirado. Inicie sesión nuevamente."
 MSG_RATE_LIMIT = "Demasiadas solicitudes. Por favor, intente nuevamente en unos minutos."
+MSG_LPDP_REQUERIDO = (
+    "Debes aceptar el uso de tu información personal (LPDP) para continuar con el registro."
+)
 
 PASSWORD_OK = "Password123!"
 PASSWORD_DEBIL = "password"
@@ -103,8 +106,11 @@ async def purge_activation_queue() -> None:
         await connection.close()
 
 
-async def register(client, email: str):
-    return await client.post(REGISTRO, json={"email": email})
+async def register(client, email: str, acepta_tratamiento_datos: bool = True):
+    return await client.post(
+        REGISTRO,
+        json={"email": email, "acepta_tratamiento_datos": acepta_tratamiento_datos},
+    )
 
 
 async def register_and_get_token(client, email: str | None = None):
@@ -175,6 +181,29 @@ class TestRegistro:
     async def test_email_vacio_retorna_422(self, auth_client):
         response = await auth_client.post(REGISTRO, json={"email": ""})
         assert response.status_code == 422, response.text
+
+    async def test_lpdp_false_retorna_422_y_no_publica_evento(self, auth_client):
+        await purge_activation_queue()
+        email = unique_email()
+        response = await auth_client.post(
+            REGISTRO,
+            json={"email": email, "acepta_tratamiento_datos": False},
+        )
+        assert response.status_code == 422, response.text
+        assert response.json() == {"detail": MSG_LPDP_REQUERIDO}
+
+        with pytest.raises(asyncio.TimeoutError):
+            await consume_activation_event(timeout=1.5)
+
+    async def test_lpdp_ausente_retorna_422_y_no_publica_evento(self, auth_client):
+        await purge_activation_queue()
+        email = unique_email()
+        response = await auth_client.post(REGISTRO, json={"email": email})
+        assert response.status_code == 422, response.text
+        assert response.json() == {"detail": MSG_LPDP_REQUERIDO}
+
+        with pytest.raises(asyncio.TimeoutError):
+            await consume_activation_event(timeout=1.5)
 
     async def test_rate_limit_excedido_retorna_429(self, auth_client):
         # El contrato (ADR-0019) fija maximo 3 peticiones por minuto por IP.
@@ -267,6 +296,7 @@ class TestLogin:
         assert usuario["email"] == email
         assert usuario["rol"] == "cliente"
         assert isinstance(usuario["id"], int)
+        assert usuario["debe_cambiar_password"] is False
 
     async def test_password_incorrecta_retorna_401(self, auth_client):
         email = await self._usuario_activo(auth_client)
@@ -297,6 +327,42 @@ class TestLogin:
         assert response.status_code == 403
         assert response.json() == {"detail": MSG_SUSPENDIDA}
 
+    async def test_cuenta_historica_sin_consentimiento_lpdp_inicia_sesion_normal(self, auth_client):
+        """Regresion LPDP (CONTRATO-HU-12 §8): cuentas historicas con consentimiento_datos_en=NULL no se bloquean."""
+        import bcrypt
+        import pymysql
+        from datetime import datetime, timezone
+
+        email = unique_email()
+        pw_hash = bcrypt.hashpw(PASSWORD_OK.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        conn = pymysql.connect(
+            host=os.environ.get("MYSQL_HOST", "127.0.0.1"),
+            port=int(os.environ.get("MYSQL_PORT", "3306")),
+            user=os.environ.get("MYSQL_USER", "test_user"),
+            password=os.environ.get("MYSQL_PASSWORD", "test_password"),
+            database=os.environ.get("MYSQL_DB", "test_botica"),
+            autocommit=True,
+        )
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO usuarios (email, password_hash, rol, estado, creado_en, consentimiento_datos_en) "
+                    "VALUES (%s, %s, %s, %s, %s, NULL)",
+                    (email, pw_hash, "cliente", "activo", now),
+                )
+        finally:
+            conn.close()
+
+        login = await auth_client.post(LOGIN, json={"email": email, "password": PASSWORD_OK})
+        assert login.status_code == 200, login.text
+        token = login.json()["access_token"]
+
+        me = await auth_client.get(ME, headers={"Authorization": f"Bearer {token}"})
+        assert me.status_code == 200, me.text
+        assert me.json()["email"] == email
+        assert me.json()["estado"] == "activo"
+
 
 # ===========================================================================
 # 3.4 Inspeccion de Sesion Activa (/me)
@@ -315,10 +381,11 @@ class TestMe:
         response = await auth_client.get(ME, headers={"Authorization": f"Bearer {access_token}"})
         assert response.status_code == 200, response.text
         body = response.json()
-        assert set(body.keys()) == {"id", "email", "rol", "estado"}
+        assert set(body.keys()) == {"id", "email", "rol", "estado", "debe_cambiar_password"}
         assert body["email"] == email
         assert body["rol"] == "cliente"
         assert body["estado"] == "activo"
+        assert body["debe_cambiar_password"] is False
 
     async def test_token_ausente_retorna_401(self, auth_client):
         response = await auth_client.get(ME)

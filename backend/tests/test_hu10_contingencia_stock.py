@@ -175,7 +175,9 @@ async def purge_activation_queue() -> None:
 async def cliente_headers(client) -> dict[str, str]:
     await purge_activation_queue()
     email = f"hu10.{uuid.uuid4().hex[:12]}@ejemplo.com"
-    registration = await client.post(REGISTRO, json={"email": email})
+    registration = await client.post(
+        REGISTRO, json={"email": email, "acepta_tratamiento_datos": True}
+    )
     assert registration.status_code == 200, registration.text
     event = await consume_activation_event()
     activation = await client.post(
