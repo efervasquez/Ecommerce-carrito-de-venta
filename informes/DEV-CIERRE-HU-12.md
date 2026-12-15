@@ -5,7 +5,7 @@
 | **Contrato** | `contratos/CONTRATO-CIERRE-HU-12.md` v1.0 |
 | **Rama** | `feat/hu-12-gate-cobertura` |
 | **Commit** | `a573892` — `[DEV] build(deps-dev): add pytest-cov>=7.1.0 for coverage gate` |
-| **Estado** | Parcial: `requirements-dev.txt` commiteado; `.github/workflows/ci.yml` **NO tocado** (esperando GO explícito del LEAD tras merge de #19) |
+| **Estado** | Entregado: `requirements-dev.txt` + gate en `ci.yml` aplicado tras GO explícito del LEAD (`e937615`); rama sincronizada con `main` (#16/#17/#19, merge `bf3a676`) |
 
 ## 1. Hecho
 
@@ -20,9 +20,9 @@
 - Versión medida en `backend/.venv`: `pytest-cov 7.1.0` / `coverage 7.18.0`.
 - `.github/workflows/ci.yml` ya instala `requirements.txt` + `requirements-dev.txt` y ya cachea por `backend/requirements-dev.txt`, así que el paso de instalación no requiere cambios.
 
-### 1.2 Propuesta para `.github/workflows/ci.yml` (PENDIENTE DE GO — no aplicada)
+### 1.2 Gate en `.github/workflows/ci.yml` (APLICADO tras GO del LEAD, commit `e937615`)
 
-Sobre la versión de `main` con #16/#17/#19 mergeados, en el paso `Ejecutar suite Pytest`:
+En el paso `Ejecutar suite Pytest`:
 
 ```diff
 -        run: pytest -q --color=no
@@ -30,7 +30,8 @@ Sobre la versión de `main` con #16/#17/#19 mergeados, en el paso `Ejecutar suit
 ```
 
 - `--cov-fail-under=85` opera sobre el total agregado de los 5 objetivos (decisión `L-2`); `term-missing` reporta por módulo.
-- Antes de aplicarlo, sincronizar la rama con `main` (los PRs #16/#17 ya están mergeados y #19 toca el mismo archivo).
+- Rama sincronizada con `main` antes de editar (merge `bf3a676`, incluye #16/#17/#19 con actions en `v7`); no se tocó nada más del archivo.
+- No se ejecutó `pytest` local: hay una suite del TESTER corriendo en la MySQL compartida (`L-3`). La validación del gate es el CI al abrir el PR.
 
 ### 1.3 Nota de ejecución local
 
