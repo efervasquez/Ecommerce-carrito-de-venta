@@ -1,14 +1,13 @@
 import uuid
 from typing import Optional, Union
 
-import jwt
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import get_settings
 from src.core.database import get_db_session
-from src.modules.auth.security import decode_access_token
+from src.core.rbac import resolve_principal
 from src.modules.carrito.schemas import (
     CarritoItemInput,
     CarritoResponse,
@@ -31,14 +30,16 @@ async def get_cart_actor(
     request: Request,
     response: Response,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
+    session: AsyncSession = Depends(get_db_session),
 ) -> CartActor:
     user_id: Optional[int] = None
     if credentials is not None:
-        try:
-            payload = decode_access_token(credentials.credentials)
-            user_id = int(payload["sub"])
-        except (KeyError, TypeError, ValueError, jwt.InvalidTokenError) as exc:
-            raise HTTPException(status_code=401, detail="No autenticado o token inválido.") from exc
+        principal = await resolve_principal(
+            credentials,
+            session,
+            allow_password_change_pending=False,
+        )
+        user_id = principal.usuario_id
 
     forwarded = request.headers.get("X-Forwarded-For")
     ip_address = (

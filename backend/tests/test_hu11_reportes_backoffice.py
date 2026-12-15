@@ -53,7 +53,7 @@ LOGIN = "/api/v1/auth/login"
 QUEUE = "email.auth"
 
 PASSWORD = "Password123!"
-MSG_RBAC = "Acceso restringido a administradores y supervisores."
+MSG_RBAC = "Acceso restringido al personal autorizado de reportería."
 MSG_RANGO = "La fecha de fin no puede ser anterior a la fecha de inicio."
 MSG_FORMATO = "El formato de fecha debe ser YYYY-MM-DD."
 ESTADOS = ("Registrado", "Preparando producto", "En camino", "Entregado")
@@ -112,7 +112,9 @@ async def purge_activation_queue() -> None:
 async def cliente_headers(client) -> dict[str, str]:
     await purge_activation_queue()
     email = f"hu11.{uuid.uuid4().hex[:12]}@ejemplo.com"
-    registration = await client.post(REGISTRO, json={"email": email})
+    registration = await client.post(
+        REGISTRO, json={"email": email, "acepta_tratamiento_datos": True}
+    )
     assert registration.status_code == 200, registration.text
     event = await consume_activation_event()
     activation = await client.post(
@@ -263,6 +265,40 @@ class TestRBAC:
         admin = await admin_session(make_client)
         response = await admin["client"].get(url, headers=admin["headers"])
         assert response.status_code == 200, f"{url}: {response.text}"
+
+    @pytest.mark.parametrize("rol", ["farmaceutico", "operador"])
+    async def test_farmaceutico_y_operador_retornan_200_en_los_tres_reportes(
+        self, make_client, rol: str
+    ):
+        """PA-10 / ADR-0020 v2: farmaceutico y operador acceden a /backoffice/reportes/*."""
+        admin = await admin_session(make_client)
+        email = f"hu11.{rol}.{uuid.uuid4().hex[:10]}@ejemplo.com"
+        pw_inicial = "Inicial2026!"
+        pw_nueva = "Definitiva2026!"
+
+        created = await admin["client"].post(
+            "/api/v1/backoffice/usuarios",
+            json={"email": email, "rol": rol, "password_inicial": pw_inicial},
+            headers=admin["headers"],
+        )
+        assert created.status_code == 201, created.text
+
+        staff_client = make_client()
+        first_login = await staff_client.post(
+            LOGIN, json={"email": email, "password": pw_inicial}
+        )
+        assert first_login.status_code == 200, first_login.text
+        changed = await staff_client.post(
+            "/api/v1/auth/cambiar-contrasena",
+            json={"nueva_password": pw_nueva},
+            headers={"Authorization": f"Bearer {first_login.json()['access_token']}"},
+        )
+        assert changed.status_code == 200, changed.text
+        staff_headers = {"Authorization": f"Bearer {changed.json()['access_token']}"}
+
+        for url in self.ENDPOINTS:
+            response = await staff_client.get(url, headers=staff_headers)
+            assert response.status_code == 200, f"{rol} en {url}: {response.text}"
 
 
 # ---------------------------------------------------------------------------

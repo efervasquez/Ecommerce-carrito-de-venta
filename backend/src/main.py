@@ -26,6 +26,7 @@ from src.modules.ocr import ocr_router
 from src.modules.pagos import pagos_router
 from src.modules.reclamos import reclamos_router
 from src.modules.reportes import reportes_router
+from src.modules.usuarios import usuarios_router
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +115,7 @@ def create_app() -> FastAPI:
     app.include_router(reclamos_router, prefix="/api/v1")
     app.include_router(inventario_router, prefix="/api/v1")
     app.include_router(reportes_router, prefix="/api/v1")
+    app.include_router(usuarios_router, prefix="/api/v1")
 
     return app
 

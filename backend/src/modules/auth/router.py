@@ -1,14 +1,12 @@
-from typing import Optional
-
-import jwt
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.database import get_db_session
+from src.core.rbac import Principal, require_authenticated
 from src.modules.auth.repository import AuthRepository
 from src.modules.auth.schemas import (
     ActivacionRequest,
+    CambiarContrasenaRequest,
     LoginRequest,
     LoginResponse,
     MeResponse,
@@ -17,16 +15,11 @@ from src.modules.auth.schemas import (
     RegistroRequest,
     RestablecerRequest,
 )
-from src.modules.auth.security import decode_access_token
-from src.modules.auth.service import (
-    AuthService,
-    MENSAJE_NO_AUTENTICADO,
-    MENSAJE_TOKEN_EXPIRADO,
-)
+from src.modules.auth.service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
-_bearer_scheme = HTTPBearer(auto_error=False)
+_require_me_principal = require_authenticated(allow_password_change_pending=True)
 
 
 def get_auth_service() -> AuthService:
@@ -34,25 +27,9 @@ def get_auth_service() -> AuthService:
 
 
 async def get_current_usuario_id(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
+    principal: Principal = Depends(_require_me_principal),
 ) -> int:
-    if credentials is None or not credentials.credentials:
-        raise HTTPException(status_code=401, detail=MENSAJE_NO_AUTENTICADO)
-
-    try:
-        payload = decode_access_token(credentials.credentials)
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(status_code=401, detail=MENSAJE_TOKEN_EXPIRADO)
-    except jwt.InvalidTokenError:
-        raise HTTPException(status_code=401, detail=MENSAJE_NO_AUTENTICADO)
-
-    sub = payload.get("sub")
-    if not sub:
-        raise HTTPException(status_code=401, detail=MENSAJE_NO_AUTENTICADO)
-    try:
-        return int(sub)
-    except (TypeError, ValueError):
-        raise HTTPException(status_code=401, detail=MENSAJE_NO_AUTENTICADO)
+    return principal.usuario_id
 
 
 @router.post("/registro", response_model=MensajeResponse)
@@ -61,7 +38,11 @@ async def registro(
     session: AsyncSession = Depends(get_db_session),
     service: AuthService = Depends(get_auth_service),
 ) -> MensajeResponse:
-    message = await service.solicitar_registro(payload.email, session)
+    message = await service.solicitar_registro(
+        payload.email,
+        session,
+        acepta_tratamiento_datos=payload.acepta_tratamiento_datos,
+    )
     return MensajeResponse(message=message)
 
 
@@ -105,11 +86,27 @@ async def login(
     return LoginResponse(**result)
 
 
-@router.get("/me", response_model=MeResponse)
-async def me(
-    usuario_id: int = Depends(get_current_usuario_id),
+@router.post("/cambiar-contrasena", response_model=LoginResponse)
+async def cambiar_contrasena(
+    payload: CambiarContrasenaRequest,
+    principal: Principal = Depends(_require_me_principal),
     session: AsyncSession = Depends(get_db_session),
     service: AuthService = Depends(get_auth_service),
+) -> LoginResponse:
+    result = await service.cambiar_contrasena_obligatoria(
+        principal.usuario_id, payload.nueva_password, session
+    )
+    return LoginResponse(**result)
+
+
+@router.get("/me", response_model=MeResponse)
+async def me(
+    principal: Principal = Depends(_require_me_principal),
 ) -> MeResponse:
-    result = await service.get_me(usuario_id, session)
-    return MeResponse(**result)
+    return MeResponse(
+        id=principal.usuario_id,
+        email=principal.email,
+        rol=principal.rol,
+        estado=principal.estado,
+        debe_cambiar_password=principal.debe_cambiar_password,
+    )

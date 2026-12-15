@@ -224,7 +224,9 @@ async def purge_activation_queue() -> None:
 async def create_authenticated_headers(client) -> dict[str, str]:
     await purge_activation_queue()
     email = f"hu09.{uuid.uuid4().hex[:12]}@ejemplo.com"
-    response = await client.post(REGISTRO, json={"email": email})
+    response = await client.post(
+        REGISTRO, json={"email": email, "acepta_tratamiento_datos": True}
+    )
     assert response.status_code == 200, (
         f"Registro esperaba 200, obtuvo {response.status_code}: {response.text}"
     )

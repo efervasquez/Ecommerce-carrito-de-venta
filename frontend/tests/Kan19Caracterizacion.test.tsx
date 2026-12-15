@@ -310,7 +310,7 @@ describe('KAN-19 Caracterización — Comportamiento que no cambia (CONTRATO-KAN
       });
       vi.stubGlobal('fetch', fetchMock);
 
-      await authService.solicitarRegistro('nuevo@boticalaluz.pe');
+      await authService.solicitarRegistro('nuevo@boticalaluz.pe', true);
       await authService.activarCuenta('tok-act', 'ClaveSegura2026!');
       const loginOk = await authService.login('cliente@boticalaluz.pe', 'ClaveSegura2026!');
       await authService.solicitarRecuperacion('nuevo@boticalaluz.pe');
@@ -401,8 +401,8 @@ describe('KAN-19 Caracterización — Comportamiento que no cambia (CONTRATO-KAN
     });
   });
 
-  describe('5. Acceso directo a /salud sin autenticación', () => {
-    it('muestra estado global, MySQL, RabbitMQ y botón "Actualizar Estado" sin bloquear con 403', async () => {
+  describe('5. Acceso a /salud protegido por RBAC (DA-01 B — retiro de DP-4a en HU-12)', () => {
+    it('guest en /salud recibe 403 Acceso restringido y admin accede a estado global, MySQL y RabbitMQ', async () => {
       const fetchMock = vi.fn().mockImplementation(async (url: string) => {
         if (String(url).includes('/health')) {
           return {
@@ -423,6 +423,18 @@ describe('KAN-19 Caracterización — Comportamiento que no cambia (CONTRATO-KAN
       });
       vi.stubGlobal('fetch', fetchMock);
 
+      // Guest -> 403 Acceso restringido (DA-01 B)
+      const guestView = renderAppAt('/salud');
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toContain('403 Acceso restringido');
+      guestView.unmount();
+
+      // Admin -> accede a /salud y ve estado global, MySQL, RabbitMQ y Actualizar Estado
+      useAuthStore.getState().setSession('jwt-admin-salud', {
+        id: 1,
+        email: 'admin@boticalaluz.pe',
+        rol: 'admin',
+      });
       renderAppAt('/salud');
 
       await waitFor(() => {

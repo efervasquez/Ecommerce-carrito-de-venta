@@ -29,6 +29,8 @@ export interface StorefrontLayoutProps {
 
 function getPanelOperativoPath(rol: string): string | null {
   if (rol === 'admin' || rol === 'supervisor') return '/backoffice/reportes';
+  if (rol === 'farmaceutico') return '/backoffice/despacho';
+  if (rol === 'operador') return '/backoffice/inventario';
   if (rol === 'motorizado') return '/despacho';
   return null;
 }

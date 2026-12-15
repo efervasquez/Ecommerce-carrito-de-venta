@@ -2,6 +2,7 @@ export interface UsuarioPublico {
   id: number;
   email: string;
   rol: string;
+  debe_cambiar_password?: boolean;
 }
 
 export interface LoginResponse {
@@ -55,10 +56,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export function solicitarRegistro(email: string): Promise<MensajeResponse> {
+export function solicitarRegistro(
+  email: string,
+  aceptaTratamientoDatos: boolean = true,
+): Promise<MensajeResponse> {
   return request<MensajeResponse>('/auth/registro', {
     method: 'POST',
-    body: JSON.stringify({ email }),
+    body: JSON.stringify({
+      email,
+      acepta_tratamiento_datos: aceptaTratamientoDatos,
+    }),
   });
 }
 
@@ -90,6 +97,19 @@ export function restablecerContrasena(
   return request<MensajeResponse>('/auth/restablecer', {
     method: 'POST',
     body: JSON.stringify({ token, password }),
+  });
+}
+
+export function cambiarContrasenaObligatoria(
+  token: string,
+  nuevaPassword: string,
+): Promise<LoginResponse> {
+  return request<LoginResponse>('/auth/cambiar-contrasena', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ nueva_password: nuevaPassword }),
   });
 }
 

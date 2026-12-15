@@ -142,7 +142,9 @@ async def add_item(client, product_id: int, quantity: int = 1, headers: dict | N
 async def create_authenticated_headers(client) -> dict[str, str]:
     email = f"hu05.{uuid.uuid4().hex[:12]}@ejemplo.com"
     await purge_auth_queue()
-    registration = await client.post(REGISTRO, json={"email": email})
+    registration = await client.post(
+        REGISTRO, json={"email": email, "acepta_tratamiento_datos": True}
+    )
     assert registration.status_code == 200, registration.text
     activation_event = await consume_auth_event()
     activation = await client.post(

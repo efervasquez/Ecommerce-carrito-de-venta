@@ -23,8 +23,21 @@ class AuthRepository:
         result = await session.execute(select(Usuario).where(Usuario.id == usuario_id))
         return result.scalar_one_or_none()
 
-    async def create_usuario(self, session: AsyncSession, email: str) -> Usuario:
-        usuario = Usuario(email=email, rol="cliente", estado="pendiente_activacion")
+    async def create_usuario(
+        self,
+        session: AsyncSession,
+        email: str,
+        *,
+        consentimiento_datos_en: Optional[datetime] = None,
+    ) -> Usuario:
+        usuario = Usuario(
+            email=email,
+            rol="cliente",
+            estado="pendiente_activacion",
+            consentimiento_datos_en=consentimiento_datos_en,
+            debe_cambiar_password=False,
+            token_version=1,
+        )
         session.add(usuario)
         await session.flush()
         return usuario
@@ -78,6 +91,18 @@ class AuthRepository:
         )
         return result.scalar_one_or_none()
 
+    async def count_activation_tokens_since(
+        self, session: AsyncSession, usuario_id: int, since: datetime
+    ) -> int:
+        result = await session.execute(
+            select(Token.id).where(
+                Token.usuario_id == usuario_id,
+                Token.tipo == "activacion",
+                Token.creado_en >= since,
+            )
+        )
+        return len(result.scalars().all())
+
     async def count_recovery_tokens_since(
         self, session: AsyncSession, usuario_id: int, since: datetime
     ) -> int:
@@ -129,10 +154,12 @@ class AuthRepository:
     ) -> None:
         usuario.estado = "activo"
         usuario.password_hash = password_hash
+        usuario.actualizado_en = utcnow()
         await session.flush()
 
     async def set_usuario_password(
         self, session: AsyncSession, usuario: Usuario, password_hash: str
     ) -> None:
         usuario.password_hash = password_hash
+        usuario.actualizado_en = utcnow()
         await session.flush()
