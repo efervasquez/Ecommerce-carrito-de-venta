@@ -2,7 +2,7 @@
 
 > **Origen:** Control de Cambio `CC-01` (`ControlCambios/Cambio-01_Gestión_de Usuarios_y_Roles_RBAC.md`, `v1.1 — Cerrado / Aprobado`, `2026-12-14`, incluyendo cierre de `PA-08`, `PA-09` y `PA-10`), `PRD.md` (`v1.9` / sincronización `v1.1`) y `docs/pm/EVALUACION-CC-01-HU-12.md`.  
 > **Priorización oficial (`PA-09` resuelto `2026-12-14`):** **`P0 / Must have`** para salida a producción real (*go-live*).  
-> **Estado en flujo (`AGENTS.md — Regla de estados`):** `Por hacer` *(0 puntos abiertos — `CC-01 v1.2`, PM, BA, UX, ARCH y ADRs aprobados en Gate Humano `2026-12-14`; lista para que LEAD redacte `contratos/CONTRATO-HU-12.md`)*.
+> **Estado en flujo (`AGENTS.md — Regla de estados`):** `Completado` *(PR #26 mergeado a `main` en `859d483`; `informes/VEREDICTO-HU-12.md` `APROBADO`; Jira `KAN-34` en `Completado`; cierre documental `9752de2`). El cierre de verificación de cobertura (`AGENTS.md` §7) se sigue en `contratos/CONTRATO-CIERRE-HU-12.md`.*
 
 ## Historia de usuario
 Como Administrador (`admin`) de Botica la Luz  

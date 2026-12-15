@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | **ID de Control de Cambio** | `CC-01` (`Cambio-01`) |
-| **Historia de Usuario asociada** | `HU-12` — Gestión de Usuarios y Roles (RBAC) *(por formalizar en `HUs/` y Jira `KAN` una vez cerrada esta definición)* |
+| **Historia de Usuario asociada** | `HU-12` — Gestión de Usuarios y Roles (RBAC) — **✅ Formalizada:** `HUs/HU-12-gestion-usuarios-y-roles-rbac.md`; Jira `KAN-34` (Completado); PR #26 mergeado a `main` (`859d483`) |
 | **Proyecto** | Plataforma E-commerce — Botica la Luz (`Ecommerce_DMC`) |
 | **Versión actual del documento** | `v1.2` (Cerrado / Aprobado — Gate Humano completo: `DUDA-01..10`, `PA-08..12` y `DA-01..06`) |
 | **Estado del Control de Cambio** | `Cerrado / Aprobado — Validado por PM, BA, UX y ARCH; ADRs enmendados; listo para CONTRATO-HU-12.md` |
@@ -152,7 +152,7 @@ Con `DUDA-01` resuelta en **Opción A** (`v0.5`) y **`PA-10` cerrado (`v1.1`)**,
 | Área / Artefacto | Impacto estimado | Detalle |
 |---|---|---|
 | **Producto (`PRD.md`)** | Medio | Incorporar requerimiento funcional nuevo (ej. `RF-09: Gestión de Usuarios y Perfiles RBAC`) y actualizar control de versiones. |
-| **Historias de Usuario (`HUs/`) y Jira (`KAN`)** | Medio | Crear `HUs/HU-12-gestion-usuarios-y-roles-rbac.md`, registrar en `docs/hus/MAPA-JIRA.md` y crear issue correspondiente en Jira. |
+| **Historias de Usuario (`HUs/`) y Jira (`KAN`)** | Medio | Crear `HUs/HU-12-gestion-usuarios-y-roles-rbac.md`, registrar en `docs/hus/MAPA-JIRA.md` y crear issue correspondiente en Jira. **✅ Cumplido:** HU creada y registrada en `docs/hus/MAPA-JIRA.md` (`KAN-34`); issue de Jira creado y en `Completado`; cerrada con PR #26 (`859d483`). |
 | **Arquitectura (`TECH-DESIGN.md`, `adrs/`)** | Medio | Actualizar `ADR-0003` (nuevas columnas técnicas/LPDP en `usuarios`: `consentimiento_datos_en`, `debe_cambiar_password`, `token_version`, `creado_por`, `actualizado_en`) y `ADR-0004` (roles `farmaceutico` y `operador` + revalidación inmediata `S-05`). No requiere ADR de permisos dinámicos en esta versión (`DUDA-01 = A`). |
 | **UX (`docs/ux/`)** | Medio | Actualizar `docs/ux/ARQUITECTURA-NAVEGACION.md` (matriz RBAC con `farmaceutico`, `operador` y nuevo ítem para `admin`) y generar `docs/ux/wireframes/HU-12.md`. |
 | **Contrato (`contratos/`)** | Alto | Redactar `contratos/CONTRATO-HU-12.md` y pasar gate de aprobación humana antes de iniciar pruebas/desarrollo (`AGENTS.md — Regla de estados`). |
