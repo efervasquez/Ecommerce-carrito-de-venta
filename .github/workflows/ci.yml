@@ -77,7 +77,7 @@ jobs:
           MYSQL_USER: test_user
           MYSQL_PASSWORD: test_password
           MYSQL_DB: test_botica
-        run: pytest -q --color=no
+        run: pytest -q --color=no --cov=src/core/rbac.py --cov=src/core/rate_limit.py --cov=src/modules/usuarios --cov=src/modules/auth --cov=src/modules/pagos --cov-report=term-missing --cov-fail-under=85
 
   frontend:
     name: Frontend (Vitest + TypeScript + Build + npm audit)
