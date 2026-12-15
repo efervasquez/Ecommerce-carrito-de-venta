@@ -382,6 +382,9 @@ describe('HU-12 Frontend — Usuarios RBAC, Cambio Obligatorio, PA-08, PA-10, PA
       fireEvent.change(rolSelect!, { target: { value: 'cliente' } });
       fireEvent.change(estadoSelect!, { target: { value: 'pendiente_activacion' } });
 
+      const searchBtn = screen.getByRole('button', { name: /Buscar/i });
+      fireEvent.click(searchBtn);
+
       await waitFor(() => {
         const calls = fetchMock.mock.calls.map(([u]) => String(u));
         expect(
@@ -701,7 +704,7 @@ describe('HU-12 Frontend — Usuarios RBAC, Cambio Obligatorio, PA-08, PA-10, PA
       if (rolSelect) {
         expect(rolSelect.disabled).toBe(true);
       }
-      expect(screen.getByText(/propia cuenta|anti-lockout/i)).not.toBeNull();
+      expect(screen.getAllByText(/propia cuenta|anti-lockout/i).length).toBeGreaterThan(0);
     });
   });
 

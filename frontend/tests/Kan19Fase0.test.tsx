@@ -1267,6 +1267,7 @@ describe('KAN-19 Fase 0 — Fundación Design System y App Shells (CONTRATO-KAN-
           email: 'admin.hidratado@boticalaluz.pe',
           rol: 'admin',
           estado: 'activo',
+          debe_cambiar_password: false,
         }),
       });
 
@@ -1275,6 +1276,7 @@ describe('KAN-19 Fase 0 — Fundación Design System y App Shells (CONTRATO-KAN-
           id: 99,
           email: 'admin.hidratado@boticalaluz.pe',
           rol: 'admin',
+          debe_cambiar_password: false,
         });
       });
 

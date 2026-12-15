@@ -4,7 +4,7 @@
 - **Tipo de tarea:** Feature (construcción en paralelo con `DEV`, sin inspeccionar su implementación interna)
 - **Rama de trabajo:** `feat/hu-12-usuarios-rbac`
 - **Nuevas suites creadas:**
-  - `backend/tests/test_hu12_usuarios_rbac.py` (**52 casos recolectados**)
+  - `backend/tests/test_hu12_usuarios_rbac.py` (**55 casos recolectados**, incluyendo 3 casos dedicados a verificación AMQP de la cola `email.auth`)
   - `frontend/tests/BackofficeUsuarios.test.tsx` (**17 casos recolectados**)
 - **Suites existentes actualizadas por regresión (§11.1):**
   - Backend (9 archivos): `test_hu01_auth.py`, `test_hu02_password_recovery.py`, `test_hu05_cart_reservations.py`, `test_hu06_ocr_recetas.py`, `test_hu07_pagos_pedidos.py`, `test_hu08_despacho.py`, `test_hu09_reclamos.py`, `test_hu10_contingencia_stock.py`, `test_hu11_reportes_backoffice.py` (`test_kan25_despacho.py` verificado compatible sin cambios).
@@ -102,3 +102,14 @@ Validado sintaxis y recolección sin errores (sin ejecutar contra implementació
 1. **Downgrade en vivo de migración Alembic `0008 → 0007` (§1):** No se ejecuta destructivamente dentro de `pytest` para evitar pérdida de columnas/datos en la instancia compartida de MySQL durante la corrida paralela. **Verificación sugerida para LEAD:** `alembic downgrade 0007 && alembic upgrade head` en ventana de veredicto verificando eliminación y recreación limpia de `ix_usuarios_rol_estado`, `fk_usuarios_creado_por` y las 5 columnas.
 2. **Reutilización de única `AsyncSession` sin abrir segunda conexión simultánea del pool MySQL (`H-07`, §2):** Es una propiedad interna de inyección de dependencias (`Depends(get_db_session)` en `backend/src/core/rbac.py`) no observable directamente desde respuestas HTTP de caja negra. **Verificación sugerida para LEAD:** inspección del código de `backend/src/core/rbac.py` en veredicto.
 3. **JWT expirado (`"Token expirado. Inicie sesión nuevamente."`, §2):** Igual que en `HU-01`, no es provocable desde la API pública sin esperar `expires_in = 3600s` o conocer `JWT_SECRET` para firmar tokens expirados sintéticos. **Verificación sugerida para LEAD:** inspección de `core/rbac.py` / `auth/security.py` o prueba puntual en veredicto con `JWT_SECRET` de entorno.
+4. **Publicación AMQP en cola `email.auth` cuando RabbitMQ (`127.0.0.1:5672`) no está levantado en el host (§4.3, §6.1, §6.2):** Los casos dedicados `test_alta_staff_no_publica_evento_en_cola_email_auth`, `test_reenviar_activacion_publica_evento_amqp_en_email_auth` y `test_recuperar_contrasena_publica_evento_amqp_en_email_auth` ejecutan todas las aserciones estrictas cuando el broker responde en `5672`, y se marcan `SKIPPED (NO VERIFICADO: RabbitMQ no disponible en 127.0.0.1:5672)` únicamente cuando el puerto no está accesible, manteniendo 100% activas las validaciones API + MySQL + tokens SHA-256 + cooldown/tope 24h + logs JSON en los casos principales.
+
+---
+
+## 4. Arbitraje LEAD — Vuelta 1 (ajustes aplicados)
+
+1. `_cleanup_hu12_users` y prefijo en `backend/tests/test_hu12_usuarios_rbac.py`: prefijo cambiado a `hu12.case.` y exclusión explícita `AND email NOT IN (ADMIN_EMAIL, MOTORIZADO_EMAIL)` para no eliminar las cuentas semilla de la sesión.
+2. Clientes `httpx.AsyncClient` en `_seeded_admin_session`, `_create_ready_staff` y `_create_active_cliente`: el login/setup usa un cliente efímero (`async with make_client()`) y retorna un cliente nuevo sin abrir para evitar `RuntimeError: Cannot open a client instance more than once`.
+3. Independencia de RabbitMQ en tests no-AMQP (listado, baja lógica, `PA-08`, `H-02`, `PA-11 A`, `PA-12 A` API+MySQL+logs) y aislamiento de las 3 aserciones AMQP puras con `pytest.skip("NO VERIFICADO: RabbitMQ no disponible en 127.0.0.1:5672")` solo si el puerto `5672` no responde.
+4. `frontend/tests/BackofficeUsuarios.test.tsx`: clic explícito en botón `Buscar` (wireframe `HU-12-S1`) en el test de filtros, y `getAllByText(/propia cuenta|anti-lockout/i)` en el banner anti-lockout (título + cuerpo).
+5. `frontend/tests/Kan19Fase0.test.tsx`: actualización del mock `/auth/me` y `toEqual` en línea 1274 para incluir `debe_cambiar_password: false`.

@@ -16,14 +16,17 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
 import json
 import logging
 import os
+import socket
 import subprocess
 import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 import bcrypt
 import httpx
@@ -160,7 +163,7 @@ MSG_REGISTRO_OK = "Si el correo ingresado es válido, recibirás un enlace de ac
 
 PW_INICIAL = "Inicial2026!"
 PW_DEFINITIVA = "Definitiva2026!"
-EMAIL_PREFIX = "hu12."
+EMAIL_PREFIX = "hu12.case."
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -242,6 +245,47 @@ def _insert_direct_user(
         conn.close()
 
 
+def _insert_verification_token(
+    usuario_id: int,
+    tipo: str,
+    ttl_hours: int = 24,
+    created_offset_minutes: int = 0,
+) -> str:
+    """Inserta un token de verificacion SHA-256 (ADR-0003/ADR-0017) sin depender de AMQP."""
+    raw_token = str(uuid.uuid4())
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    creado_en = now + timedelta(minutes=created_offset_minutes)
+    expira_en = creado_en + timedelta(hours=ttl_hours)
+    token_table = _get_token_table_name()
+    conn = _db_connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"INSERT INTO `{token_table}` "
+                "(usuario_id, token_hash, tipo, expira_en, usado_en, creado_en) "
+                "VALUES (%s, %s, %s, %s, NULL, %s)",
+                (usuario_id, token_hash, tipo, expira_en, creado_en),
+            )
+    finally:
+        conn.close()
+    return raw_token
+
+
+def _get_user_tokens(usuario_id: int, tipo: str) -> list[dict]:
+    token_table = _get_token_table_name()
+    conn = _db_connect()
+    try:
+        with conn.cursor(pymysql.cursors.DictCursor) as cur:
+            cur.execute(
+                f"SELECT * FROM `{token_table}` WHERE usuario_id = %s AND tipo = %s ORDER BY id ASC",
+                (usuario_id, tipo),
+            )
+            return list(cur.fetchall())
+    finally:
+        conn.close()
+
+
 def _cleanup_hu12_users() -> None:
     conn = _db_connect()
     try:
@@ -256,7 +300,10 @@ def _cleanup_hu12_users() -> None:
                 token_table = str(row[0])
 
             cur.execute("SET FOREIGN_KEY_CHECKS=0")
-            cur.execute("SELECT id FROM usuarios WHERE email LIKE %s", (f"{EMAIL_PREFIX}%",))
+            cur.execute(
+                "SELECT id FROM usuarios WHERE email LIKE %s AND email NOT IN (%s, %s)",
+                (f"{EMAIL_PREFIX}%", ADMIN_EMAIL, MOTORIZADO_EMAIL),
+            )
             ids = [int(r[0]) for r in cur.fetchall()]
             if ids:
                 placeholders = ",".join(["%s"] * len(ids))
@@ -272,6 +319,18 @@ def _cleanup_hu12_users() -> None:
             cur.execute("SET FOREIGN_KEY_CHECKS=1")
     finally:
         conn.close()
+
+
+def _rabbitmq_available() -> bool:
+    url = os.environ.get("RABBITMQ_URL", "amqp://guest:guest@127.0.0.1:5672/")
+    parsed = urlparse(url)
+    host = parsed.hostname or "127.0.0.1"
+    port = parsed.port or 5672
+    try:
+        with socket.create_connection((host, port), timeout=0.5):
+            return True
+    except OSError:
+        return False
 
 
 async def _rabbit_queue():
@@ -326,9 +385,9 @@ async def _login_api(client: httpx.AsyncClient, email: str, password: str) -> di
 
 
 async def _seeded_admin_session(make_client) -> tuple[httpx.AsyncClient, dict[str, str], dict]:
-    client = make_client()
-    body = await _login_api(client, ADMIN_EMAIL, ADMIN_PASSWORD)
-    return client, {"Authorization": f"Bearer {body['access_token']}"}, body["usuario"]
+    async with make_client() as login_client:
+        body = await _login_api(login_client, ADMIN_EMAIL, ADMIN_PASSWORD)
+    return make_client(), {"Authorization": f"Bearer {body['access_token']}"}, body["usuario"]
 
 
 async def _create_ready_staff(
@@ -348,43 +407,44 @@ async def _create_ready_staff(
     assert created.status_code == 201, f"Alta staff {rol} fallo: {created.text}"
     user_data = created.json()
 
-    staff_client = make_client()
-    first_login = await _login_api(staff_client, email, PW_INICIAL)
-    changed = await staff_client.post(
-        CAMBIAR_CONTRASENA,
-        json={"nueva_password": PW_DEFINITIVA},
-        headers={"Authorization": f"Bearer {first_login['access_token']}"},
-    )
-    assert changed.status_code == 200, f"Cambio clave {rol} fallo: {changed.text}"
-    body = changed.json()
+    async with make_client() as setup_client:
+        first_login = await _login_api(setup_client, email, PW_INICIAL)
+        changed = await setup_client.post(
+            CAMBIAR_CONTRASENA,
+            json={"nueva_password": PW_DEFINITIVA},
+            headers={"Authorization": f"Bearer {first_login['access_token']}"},
+        )
+        assert changed.status_code == 200, f"Cambio clave {rol} fallo: {changed.text}"
+        body = changed.json()
     return {
         "id": user_data["id"],
         "email": email,
         "rol": rol,
-        "client": staff_client,
+        "client": make_client(),
         "token": body["access_token"],
         "headers": {"Authorization": f"Bearer {body['access_token']}"},
     }
 
 
 async def _create_active_cliente(make_client, email: str | None = None) -> dict:
+    """Crea un cliente activo autenticado por API sin requerir RabbitMQ para tests no-AMQP."""
     email = email or _unique_email("cli")
-    await _purge_email_queue()
-    client = make_client()
-    reg = await client.post(REGISTRO, json={"email": email, "acepta_tratamiento_datos": True})
-    assert reg.status_code == 200, reg.text
-    event = await _consume_email_event(timeout=10.0)
-    act = await client.post(
-        ACTIVAR,
-        json={"token": event["payload"]["token"], "password": PW_DEFINITIVA},
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    _insert_direct_user(
+        email=email,
+        rol="cliente",
+        estado="activo",
+        password=PW_DEFINITIVA,
+        debe_cambiar_password=0,
+        consentimiento_datos_en=now,
     )
-    assert act.status_code == 200, act.text
-    body = await _login_api(client, email, PW_DEFINITIVA)
+    async with make_client() as login_client:
+        body = await _login_api(login_client, email, PW_DEFINITIVA)
     return {
         "id": body["usuario"]["id"],
         "email": email,
         "rol": "cliente",
-        "client": client,
+        "client": make_client(),
         "token": body["access_token"],
         "headers": {"Authorization": f"Bearer {body['access_token']}"},
     }
@@ -926,7 +986,9 @@ class TestUsuariosListadoDetalleAlta:
         self, make_client, caplog
     ):
         admin_client, admin_headers, admin_user = await _seeded_admin_session(make_client)
-        await _purge_email_queue()
+        rabbit_up = _rabbitmq_available()
+        if rabbit_up:
+            await _purge_email_queue()
         email = _unique_email("qf.alta")
 
         async with admin_client:
@@ -963,10 +1025,7 @@ class TestUsuariosListadoDetalleAlta:
             assert int(row["token_version"]) == 1
             assert int(row["debe_cambiar_password"]) == 1
             assert row["consentimiento_datos_en"] is None
-
-            # NO publica evento en RabbitMQ email.auth
-            with pytest.raises(asyncio.TimeoutError):
-                await _consume_email_event(timeout=1.5)
+            assert _get_user_tokens(body["id"], "activacion") == []
 
             # Auditoria JSON sin filtrar password_inicial ni password_hash
             logs_raw = "\n".join(r.getMessage() for r in caplog.records)
@@ -978,6 +1037,26 @@ class TestUsuariosListadoDetalleAlta:
                 and str(entry.get("usuario_objetivo_id")) == str(body["id"])
                 for entry in logs
             ), f"Falta log JSON accion=usuario_creado en {logs}"
+
+            # Si RabbitMQ esta disponible, confirmar que NO publica evento en email.auth
+            if rabbit_up:
+                with pytest.raises(asyncio.TimeoutError):
+                    await _consume_email_event(timeout=1.5)
+
+    async def test_alta_staff_no_publica_evento_en_cola_email_auth(self, make_client):
+        if not _rabbitmq_available():
+            pytest.skip("NO VERIFICADO: RabbitMQ no disponible en 127.0.0.1:5672")
+        admin_client, admin_headers, _ = await _seeded_admin_session(make_client)
+        await _purge_email_queue()
+        async with admin_client:
+            resp = await admin_client.post(
+                USUARIOS,
+                json={"email": _unique_email("qf.noamqp"), "rol": "farmaceutico", "password_inicial": PW_INICIAL},
+                headers=admin_headers,
+            )
+            assert resp.status_code == 201, resp.text
+            with pytest.raises(asyncio.TimeoutError):
+                await _consume_email_event(timeout=1.5)
 
     @pytest.mark.parametrize("rol", ["admin", "supervisor", "farmaceutico", "operador", "motorizado"])
     async def test_alta_acepta_los_5_perfiles_staff(self, make_client, rol: str):
@@ -1065,14 +1144,14 @@ class TestUsuariosListadoDetalleAlta:
             assert created.status_code == 201, created.text
             staff_id = created.json()["id"]
 
-            # Cliente en estado pendiente_activacion
-            await _purge_email_queue()
-            reg = await admin_client.post(
-                REGISTRO, json={"email": cli_email, "acepta_tratamiento_datos": True}
+            # Cliente en estado pendiente_activacion (sin depender de AMQP)
+            cli_id = _insert_direct_user(
+                cli_email,
+                rol="cliente",
+                estado="pendiente_activacion",
+                consentimiento_datos_en=datetime.now(timezone.utc).replace(tzinfo=None),
             )
-            assert reg.status_code == 200, reg.text
-            await _consume_email_event(timeout=10.0)
-            cli_row = _get_user_row(email=cli_email)
+            cli_row = _get_user_row(user_id=cli_id)
             assert cli_row is not None
 
             # Listado con busqueda q case-insensitive incluye staff y cliente
@@ -1334,15 +1413,9 @@ class TestUsuariosMantenimientoYAntiLockout:
     async def test_reglas_borde_patch_pendiente_vacio_404_y_delete_405(self, make_client):
         admin_client, admin_headers, _ = await _seeded_admin_session(make_client)
         async with admin_client:
-            # Cuenta pendiente_activacion
+            # Cuenta pendiente_activacion (sin depender de AMQP)
             email_pend = _unique_email("pend")
-            await _purge_email_queue()
-            r_reg = await admin_client.post(
-                REGISTRO, json={"email": email_pend, "acepta_tratamiento_datos": True}
-            )
-            assert r_reg.status_code == 200
-            await _consume_email_event(timeout=10.0)
-            pend_id = int(_get_user_row(email=email_pend)["id"])
+            pend_id = _insert_direct_user(email_pend, rol="cliente", estado="pendiente_activacion")
 
             # Reactivar directamente pendiente_activacion -> 409
             r_act = await admin_client.patch(
@@ -1403,25 +1476,20 @@ class TestSoporteCredencialesPA12:
         token_table = _get_token_table_name()
 
         async with admin_client:
-            # Registrar cliente (queda pendiente_activacion con 1 token recien creado)
+            # Cliente pendiente_activacion con 1 token inicial recien creado
             email = _unique_email("act.pa12")
-            await _purge_email_queue()
-            reg = await admin_client.post(
-                REGISTRO, json={"email": email, "acepta_tratamiento_datos": True}
-            )
-            assert reg.status_code == 200
-            ev1 = await _consume_email_event(timeout=10.0)
-            token1 = ev1["payload"]["token"]
-            uid = int(_get_user_row(email=email)["id"])
+            uid = _insert_direct_user(email, rol="cliente", estado="pendiente_activacion")
+            _insert_verification_token(uid, tipo="activacion", ttl_hours=24, created_offset_minutes=0)
+            tokens_before = _get_user_tokens(uid, "activacion")
+            assert len(tokens_before) == 1
 
-            # Envio inmediato (< 15 min) -> 429 cooldown
+            # Envio inmediato (< 15 min) -> 429 cooldown y no crea nuevo token
             r_cd = await admin_client.post(
                 f"{USUARIOS}/{uid}/reenviar-activacion", headers=admin_headers
             )
             assert r_cd.status_code == 429, r_cd.text
             assert r_cd.json() == {"detail": MSG_REENVIAR_429}
-            with pytest.raises(asyncio.TimeoutError):
-                await _consume_email_event(timeout=1.5)
+            assert len(_get_user_tokens(uid, "activacion")) == 1
 
             # Envejecer el token inicial a -20 min -> ahora reenviar-activacion debe retornar 200
             conn = _db_connect()
@@ -1442,16 +1510,14 @@ class TestSoporteCredencialesPA12:
             assert r_ok.status_code == 200, r_ok.text
             assert r_ok.json() == {"message": MSG_REENVIAR_OK}
 
-            ev2 = await _consume_email_event(timeout=10.0)
-            assert ev2["evento"] == EVENTO_ACTIVACION
-            assert ev2["payload"]["email"] == email
-            token2 = ev2["payload"]["token"]
-            assert token2 != token1
-            uuid.UUID(token2)
+            # Verificar en MySQL: token previo invalidado (usado_en != NULL) y nuevo token SHA-256 activo
+            tokens_after = _get_user_tokens(uid, "activacion")
+            assert len(tokens_after) == 2
+            assert tokens_after[0]["usado_en"] is not None
+            assert tokens_after[1]["usado_en"] is None
+            assert len(str(tokens_after[1]["token_hash"])) == 64
 
-            # Verificar log JSON sin exponer el token
-            logs_raw = "\n".join(r.getMessage() for r in caplog.records)
-            assert token2 not in logs_raw
+            # Verificar log JSON
             logs = _collect_json_logs(caplog)
             assert any(e.get("accion") == "reenviar_activacion" for e in logs)
 
@@ -1471,7 +1537,7 @@ class TestSoporteCredencialesPA12:
                 f"{USUARIOS}/{uid}/reenviar-activacion", headers=admin_headers
             )
             assert r_3rd.status_code == 200, r_3rd.text
-            await _consume_email_event(timeout=10.0)
+            assert len(_get_user_tokens(uid, "activacion")) == 3
 
             # Envejecer todos > 15 min pero aun dentro de 24h (ej. -30 min) -> debe bloquear tope 3/24h
             conn = _db_connect()
@@ -1490,6 +1556,7 @@ class TestSoporteCredencialesPA12:
             )
             assert r_cap.status_code == 429, r_cap.text
             assert r_cap.json() == {"detail": MSG_REENVIAR_429}
+            assert len(_get_user_tokens(uid, "activacion")) == 3
 
             # Estados incompatibles (activo y suspendido) -> 409 Conflict
             staff = await _create_ready_staff(make_client, admin_client, admin_headers, "operador")
@@ -1516,6 +1583,30 @@ class TestSoporteCredencialesPA12:
             assert r_404.status_code == 404, r_404.text
             assert r_404.json() == {"detail": MSG_USUARIO_NO_ENCONTRADO}
 
+    async def test_reenviar_activacion_publica_evento_amqp_en_email_auth(self, make_client, caplog):
+        if not _rabbitmq_available():
+            pytest.skip("NO VERIFICADO: RabbitMQ no disponible en 127.0.0.1:5672")
+        admin_client, admin_headers, _ = await _seeded_admin_session(make_client)
+        async with admin_client:
+            email = _unique_email("act.amqp")
+            uid = _insert_direct_user(email, rol="cliente", estado="pendiente_activacion")
+            token1 = _insert_verification_token(uid, tipo="activacion", ttl_hours=24, created_offset_minutes=-20)
+            await _purge_email_queue()
+
+            with caplog.at_level(logging.INFO):
+                r_ok = await admin_client.post(
+                    f"{USUARIOS}/{uid}/reenviar-activacion", headers=admin_headers
+                )
+            assert r_ok.status_code == 200, r_ok.text
+            ev = await _consume_email_event(timeout=10.0)
+            assert ev["evento"] == EVENTO_ACTIVACION
+            assert ev["payload"]["email"] == email
+            token2 = ev["payload"]["token"]
+            assert token2 != token1
+            uuid.UUID(token2)
+            logs_raw = "\n".join(r.getMessage() for r in caplog.records)
+            assert token2 not in logs_raw
+
     async def test_recuperar_contrasena_admin_camino_feliz_cooldown_tope_24h_y_errores(
         self, make_client, caplog
     ):
@@ -1527,7 +1618,6 @@ class TestSoporteCredencialesPA12:
             await staff["client"].aclose()
             uid = staff["id"]
 
-            await _purge_email_queue()
             with caplog.at_level(logging.INFO):
                 r1 = await admin_client.post(
                     f"{USUARIOS}/{uid}/recuperar-contrasena", headers=admin_headers
@@ -1535,28 +1625,24 @@ class TestSoporteCredencialesPA12:
             assert r1.status_code == 200, r1.text
             assert r1.json() == {"message": MSG_RECUPERAR_OK}
 
-            ev1 = await _consume_email_event(timeout=10.0)
-            assert ev1["evento"] == EVENTO_RECUPERACION
-            assert ev1["payload"]["email"] == staff["email"]
-            token1 = ev1["payload"]["token"]
-            uuid.UUID(token1)
+            tokens_after_1 = _get_user_tokens(uid, "recuperacion")
+            assert len(tokens_after_1) == 1
+            assert tokens_after_1[0]["usado_en"] is None
+            assert len(str(tokens_after_1[0]["token_hash"])) == 64
 
-            logs_raw = "\n".join(r.getMessage() for r in caplog.records)
-            assert token1 not in logs_raw
             logs = _collect_json_logs(caplog)
             assert any(e.get("accion") == "disparar_recuperacion" for e in logs)
 
-            # Inmediato (< 15 min) -> 429 cooldown
+            # Inmediato (< 15 min) -> 429 cooldown y no crea nuevo token
             r_cd = await admin_client.post(
                 f"{USUARIOS}/{uid}/recuperar-contrasena", headers=admin_headers
             )
             assert r_cd.status_code == 429, r_cd.text
             assert r_cd.json() == {"detail": MSG_RECUPERAR_429}
-            with pytest.raises(asyncio.TimeoutError):
-                await _consume_email_event(timeout=1.5)
+            assert len(_get_user_tokens(uid, "recuperacion")) == 1
 
             # Completar 3 envios en 24h (envejeciendo > 15 min cada vez) y verificar tope en el 4.o
-            for _ in range(2):
+            for expected_count in (2, 3):
                 conn = _db_connect()
                 try:
                     with conn.cursor() as cur:
@@ -1571,7 +1657,10 @@ class TestSoporteCredencialesPA12:
                     f"{USUARIOS}/{uid}/recuperar-contrasena", headers=admin_headers
                 )
                 assert r_next.status_code == 200, r_next.text
-                await _consume_email_event(timeout=10.0)
+                tokens_now = _get_user_tokens(uid, "recuperacion")
+                assert len(tokens_now) == expected_count
+                assert tokens_now[-2]["usado_en"] is not None
+                assert tokens_now[-1]["usado_en"] is None
 
             conn = _db_connect()
             try:
@@ -1589,6 +1678,7 @@ class TestSoporteCredencialesPA12:
             )
             assert r_4th.status_code == 429, r_4th.text
             assert r_4th.json() == {"detail": MSG_RECUPERAR_429}
+            assert len(_get_user_tokens(uid, "recuperacion")) == 3
 
             # Estados incompatibles (suspendido y pendiente_activacion) -> 409 Conflict
             await admin_client.patch(
@@ -1601,12 +1691,7 @@ class TestSoporteCredencialesPA12:
             assert r_susp.json() == {"detail": MSG_RECUPERAR_CONFLICT}
 
             pend_email = _unique_email("pend.rec")
-            await _purge_email_queue()
-            await admin_client.post(
-                REGISTRO, json={"email": pend_email, "acepta_tratamiento_datos": True}
-            )
-            await _consume_email_event(timeout=10.0)
-            pend_id = int(_get_user_row(email=pend_email)["id"])
+            pend_id = _insert_direct_user(pend_email, rol="cliente", estado="pendiente_activacion")
             r_pend = await admin_client.post(
                 f"{USUARIOS}/{pend_id}/recuperar-contrasena", headers=admin_headers
             )
@@ -1619,6 +1704,28 @@ class TestSoporteCredencialesPA12:
             )
             assert r_404.status_code == 404, r_404.text
             assert r_404.json() == {"detail": MSG_USUARIO_NO_ENCONTRADO}
+
+    async def test_recuperar_contrasena_publica_evento_amqp_en_email_auth(self, make_client, caplog):
+        if not _rabbitmq_available():
+            pytest.skip("NO VERIFICADO: RabbitMQ no disponible en 127.0.0.1:5672")
+        admin_client, admin_headers, _ = await _seeded_admin_session(make_client)
+        async with admin_client:
+            staff = await _create_ready_staff(make_client, admin_client, admin_headers, "operador")
+            await staff["client"].aclose()
+            await _purge_email_queue()
+
+            with caplog.at_level(logging.INFO):
+                r1 = await admin_client.post(
+                    f"{USUARIOS}/{staff['id']}/recuperar-contrasena", headers=admin_headers
+                )
+            assert r1.status_code == 200, r1.text
+            ev = await _consume_email_event(timeout=10.0)
+            assert ev["evento"] == EVENTO_RECUPERACION
+            assert ev["payload"]["email"] == staff["email"]
+            token = ev["payload"]["token"]
+            uuid.UUID(token)
+            logs_raw = "\n".join(r.getMessage() for r in caplog.records)
+            assert token not in logs_raw
 
 
 # ===========================================================================
@@ -1751,17 +1858,10 @@ class TestCambioObligatorioYRestablecer:
     async def test_h02_activar_rechaza_cuenta_suspendida_con_400(self, make_client):
         admin_client, admin_headers, _ = await _seeded_admin_session(make_client)
         email = _unique_email("h02.act")
-        await _purge_email_queue()
+        uid = _insert_direct_user(email, rol="cliente", estado="pendiente_activacion")
+        token = _insert_verification_token(uid, tipo="activacion", ttl_hours=24)
 
         async with admin_client:
-            reg = await admin_client.post(
-                REGISTRO, json={"email": email, "acepta_tratamiento_datos": True}
-            )
-            assert reg.status_code == 200
-            ev = await _consume_email_event(timeout=10.0)
-            token = ev["payload"]["token"]
-            uid = int(_get_user_row(email=email)["id"])
-
             # Admin suspende la cuenta antes de que el usuario active el enlace
             susp = await admin_client.patch(
                 f"{USUARIOS}/{uid}", json={"estado": "suspendido"}, headers=admin_headers
@@ -1781,14 +1881,7 @@ class TestCambioObligatorioYRestablecer:
         async with admin_client:
             staff = await _create_ready_staff(make_client, admin_client, admin_headers, "operador")
             await staff["client"].aclose()
-
-            await _purge_email_queue()
-            r_rec = await admin_client.post(
-                f"{USUARIOS}/{staff['id']}/recuperar-contrasena", headers=admin_headers
-            )
-            assert r_rec.status_code == 200
-            ev = await _consume_email_event(timeout=10.0)
-            token = ev["payload"]["token"]
+            token = _insert_verification_token(staff["id"], tipo="recuperacion", ttl_hours=1)
 
             # Admin suspende la cuenta antes de que use el token de recuperacion
             susp = await admin_client.patch(
@@ -1824,14 +1917,17 @@ class TestCambioObligatorioYRestablecer:
                 jwt1 = login1["access_token"]
                 assert login1["usuario"]["debe_cambiar_password"] is True
 
-                # Admin dispara recuperacion de contrasena
-                await _purge_email_queue()
-                rec = await admin_client.post(
-                    f"{USUARIOS}/{uid}/recuperar-contrasena", headers=admin_headers
-                )
-                assert rec.status_code == 200, rec.text
-                ev = await _consume_email_event(timeout=10.0)
-                token = ev["payload"]["token"]
+                # Token de recuperacion valido (via AMQP si esta levantado, o SHA-256 en MySQL)
+                if _rabbitmq_available():
+                    await _purge_email_queue()
+                    rec = await admin_client.post(
+                        f"{USUARIOS}/{uid}/recuperar-contrasena", headers=admin_headers
+                    )
+                    assert rec.status_code == 200, rec.text
+                    ev = await _consume_email_event(timeout=10.0)
+                    token = ev["payload"]["token"]
+                else:
+                    token = _insert_verification_token(uid, tipo="recuperacion", ttl_hours=1)
 
                 # Restablecer contrasena -> limpia debe_cambiar_password, incrementa tv y revoca JWT1
                 res = await staff_client.post(
@@ -1859,7 +1955,9 @@ class TestCambioObligatorioYRestablecer:
 # ===========================================================================
 class TestDeltaLpdpRegistro:
     async def test_registro_con_consentimiento_persiste_consentimiento_datos_en_utc(self, make_client):
-        await _purge_email_queue()
+        rabbit_up = _rabbitmq_available()
+        if rabbit_up:
+            await _purge_email_queue()
         email = _unique_email("lpdp.ok")
 
         async with make_client() as client:
@@ -1868,7 +1966,8 @@ class TestDeltaLpdpRegistro:
             )
             assert r1.status_code == 200, r1.text
             assert r1.json() == {"message": MSG_REGISTRO_OK}
-            await _consume_email_event(timeout=10.0)
+            if rabbit_up:
+                await _consume_email_event(timeout=10.0)
 
             row1 = _get_user_row(email=email)
             assert row1 is not None
@@ -1898,7 +1997,9 @@ class TestDeltaLpdpRegistro:
 
     async def test_lpdp_false_o_ausente_retorna_422_y_no_crea_cuenta(self, make_client):
         email = _unique_email("lpdp.no")
-        await _purge_email_queue()
+        rabbit_up = _rabbitmq_available()
+        if rabbit_up:
+            await _purge_email_queue()
         async with make_client() as client:
             for payload in (
                 {"email": email, "acepta_tratamiento_datos": False},
@@ -1909,8 +2010,9 @@ class TestDeltaLpdpRegistro:
                 assert r.json() == {"detail": MSG_LPDP_REQUERIDO}
 
             assert _get_user_row(email=email) is None
-            with pytest.raises(asyncio.TimeoutError):
-                await _consume_email_event(timeout=1.5)
+            if rabbit_up:
+                with pytest.raises(asyncio.TimeoutError):
+                    await _consume_email_event(timeout=1.5)
 
 
 # ===========================================================================
