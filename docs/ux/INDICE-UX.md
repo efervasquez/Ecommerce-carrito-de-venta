@@ -81,7 +81,7 @@ Ninguno de los siguientes elementos fue pedido explícitamente en las HUs; se se
 | HU-09 | Mostrar nombre comercial del producto en lugar de `producto_id` numérico; lista seleccionable de reclamos en `InspeccionCampo` | Ampliar DTO de `ReclamoListado` |
 | HU-10 | Permitir editar el motivo del ajuste manual de stock y ajustar stock dentro de `ProductoForm` en edición | Ajustar payload/UI en `BackofficeInventario.tsx` y `ProductoForm.tsx` |
 | HU-11 | Mostrar contador de recurrencia de quiebres en la tabla `Quiebres de stock` (Escenario 2) | Ampliar DTO `ProductoStockCritico` |
-| HU-12 | Definir si `POST /api/v1/auth/cambiar-contrasena` retorna un nuevo JWT tras incrementar `token_version` (para redirigir directo al módulo del rol) o exige nuevo login en `/login` | Decisión contractual `ARCH`/`LEAD` en `CONTRATO-HU-12.md` |
+| HU-12 | **RESUELTO (`DA-02 A`, `CONTRATO-HU-12.md` v1.0, `2026-12-14`):** `POST /api/v1/auth/cambiar-contrasena` retorna un nuevo JWT (`LoginResponse`) tras incrementar `token_version` y limpia `debe_cambiar_password`, redirigiendo directo al módulo del rol sin exigir nuevo login. | Implementado en `backend/src/modules/auth/router.py:89` y `backend/src/modules/auth/service.py:285-306` |
 
 ---
 
@@ -91,9 +91,9 @@ Ninguno de los siguientes elementos fue pedido explícitamente en las HUs; se se
 2. **Estado `'incidencia_stock'` en filtro de `BackofficeDespacho.tsx`:** El código actual incluye 5 opciones en el filtro de estados (`Registrado`, `Preparando producto`, `En camino`, `Entregado`, `incidencia_stock`), mientras PRD RF-07.3 y PA-04 estipulan estrictamente 4 estados. Confirmar si se mantiene oculto/técnico o se retira del selector.
 3. **Visibilidad de `HU-09` (Reclamos) en menús principales:** `PRIORIZACION-HUs.md` marca `HU-09` como *Won't have (este release)*, pero las rutas ya están en `App.tsx`. Confirmar si `"Mis reclamos"` y `"Reclamos"` se exponen en la navegación o quedan detrás de un feature flag.
 4. **Mensaje de correo duplicado en `/registro` — RESUELTO (`ADR-0017` / `CC-01` §2.5):** Se preserva la respuesta genérica HTTP `200` anti-enumeración con bloque neutro permanente (`Inicia sesión` y `Recuperar contraseña`), incorporando la casilla obligatoria sin pre-marcar de consentimiento LPDP (`DUDA-10`).
-5. **Puntos Abiertos vigentes de `HU-12` (`docs/ba/VALIDACION-CC-01-HU-12.md`, sin resolver en silencio):**
-   - **`PA-11`:** Interacción entre `/restablecer` (`HU-02`) y `debe_cambiar_password = true` (definir si limpia el flag e incrementa `token_version` o restringe recuperación hasta completar el 1.er login).
-   - **`PA-12`:** Cooldown de 15 min / tope diario de 3 envíos (`ADR-0017`) y bloqueo de estados incompatibles en acciones administrativas `reenviar-activacion` y `recuperar-contrasena` (`429` / `409`/`400` y estados deshabilitados en UI).
+5. **Puntos Abiertos de `HU-12` — RESUELTOS (`CC-01 v1.2`, Gate Humano `2026-12-14`, `CONTRATO-HU-12.md` v1.0):**
+   - **`PA-11` (`Opción A`):** `/restablecer` limpia `debe_cambiar_password = false` e incrementa `token_version += 1` (`backend/src/modules/auth/service.py:223-224`).
+   - **`PA-12` (`Opción A`):** cooldown de 15 min y tope de 3 envíos/24 h con `429` en `reenviar-activacion` y `recuperar-contrasena` (`backend/src/modules/usuarios/service.py:437-438,501-502`).
 
 ---
 

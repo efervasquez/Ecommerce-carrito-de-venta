@@ -13,7 +13,7 @@ Plataforma e-commerce web responsive con catálogo virtualizado, carrito con res
 
 ### 1. Variables de entorno y base de datos
 1. Copia `backend/.env.example` a `backend/.env` y configura MySQL (`127.0.0.1:3306`), RabbitMQ (`5672`) y claves de Stripe en modo test (`STRIPE_*_KEY`).
-2. Ejecuta las migraciones Alembic (`0001` a `0007`):
+2. Ejecuta las migraciones Alembic (`0001` a `0008`):
    ```powershell
    cd backend
    .\.venv\Scripts\alembic.exe upgrade head
@@ -49,7 +49,7 @@ Vite levanta en `http://localhost:5173` con proxy `/api` hacia `http://127.0.0.1
 
 * **API `/api/v1` (`backend/src/main.py`):**
   * `/health` (estado de MySQL y RabbitMQ)
-  * `/auth/*` (`registro`, `activar`, `recuperar`, `restablecer`, `login`, `me`)
+  * `/auth/*` (`registro`, `activar`, `recuperar`, `restablecer`, `login`, `cambiar-contrasena`, `me`)
   * `/catalogo/*` (`buscar`, `productos/{producto_id}`)
   * `/carrito`, `/carrito/items`, `/carrito/items/{producto_id}`, `/checkout`
   * `/ocr/recetas`, `/ocr/jobs/{job_id}`, `/ocr/jobs/{job_id}/confirmar`
@@ -58,4 +58,5 @@ Vite levanta en `http://localhost:5173` con proxy `/api` hacia `http://127.0.0.1
   * `/reclamos/*` (alta, listado, detalle, reemplazo, `reembolso` → `405`, evidencias)
   * `/backoffice/productos/*` (listado, detalle, alta, edición y ajuste de stock)
   * `/backoffice/reportes/*` (`ventas`, `pedidos-balance`, `inventario-critico`)
-* **Pantallas Frontend (`frontend/src/App.tsx`):** `/`, `/catalogo`, `/catalogo/productos/:id`, `/carrito`, `/receta`, `/checkout`, `/pedidos/:numero`, `/registro`, `/activar`, `/login`, `/recuperar`, `/restablecer`, `/reclamos`, `/reclamos/nuevo`, `/despacho`, `/backoffice/despacho`, `/backoffice/inventario`, `/backoffice/inventario/nuevo`, `/backoffice/inventario/:id/editar`, `/backoffice/reclamos`, `/backoffice/reportes`, `/salud`.
+  * `/backoffice/perfiles`, `/backoffice/usuarios/*` (`GET/POST /usuarios`, `GET/PATCH /usuarios/{usuario_id}`, `POST /usuarios/{usuario_id}/reenviar-activacion`, `POST /usuarios/{usuario_id}/recuperar-contrasena`)
+* **Pantallas Frontend (`frontend/src/App.tsx`):** `/`, `/catalogo`, `/catalogo/productos/:id`, `/carrito`, `/receta`, `/checkout`, `/pedidos/:numero`, `/registro`, `/activar`, `/login`, `/recuperar`, `/restablecer`, `/cambiar-contrasena`, `/reclamos`, `/reclamos/nuevo`, `/despacho`, `/backoffice/despacho`, `/backoffice/inventario`, `/backoffice/inventario/nuevo`, `/backoffice/inventario/:id/editar`, `/backoffice/reclamos`, `/backoffice/reportes`, `/backoffice/usuarios`, `/backoffice/usuarios/nuevo`, `/backoffice/usuarios/:id/editar`, `/salud`.
