@@ -25,6 +25,8 @@ from src.modules.pagos.schemas import (
     DireccionResponse,
     PagoEstadoResponse,
     PedidoResponse,
+    SandboxConfirmResponse,
+    SandboxResultado,
     ZonaResponse,
 )
 
@@ -224,6 +226,65 @@ class PagoService:
         if tipo == "payment_intent.payment_failed":
             return await self._rechazar_pago(session, str(payment_intent_id))
         return False
+
+    async def confirmar_sandbox(
+        self,
+        session: AsyncSession,
+        payment_intent_id: str,
+        usuario_id: int,
+        resultado: SandboxResultado,
+    ) -> SandboxConfirmResponse:
+        """Confirma o rechaza un PaymentIntent sandbox local sin datos PCI."""
+        settings = get_settings()
+        if settings.app_env.lower() == "production" or gateway._using_real_stripe(
+            settings.stripe_secret_key
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Confirmación sandbox deshabilitada en este entorno.",
+            )
+
+        if not payment_intent_id.startswith("pi_test_"):
+            raise HTTPException(
+                status_code=400,
+                detail="Solo se permiten PaymentIntents de prueba (pi_test_).",
+            )
+
+        pago = await session.scalar(
+            select(Pago).where(
+                Pago.payment_intent_id == payment_intent_id,
+                Pago.usuario_id == usuario_id,
+            )
+        )
+        if pago is None:
+            raise HTTPException(status_code=404, detail="Pago no encontrado.")
+
+        event_type = (
+            "payment_intent.succeeded"
+            if resultado == "succeeded"
+            else "payment_intent.payment_failed"
+        )
+        procesado = await self.procesar_webhook(
+            session,
+            {
+                "type": event_type,
+                "data": {"object": {"id": payment_intent_id}},
+            },
+        )
+        pago_actualizado = await session.scalar(
+            select(Pago).where(
+                Pago.payment_intent_id == payment_intent_id,
+                Pago.usuario_id == usuario_id,
+            )
+        )
+        estado_actual = (
+            pago_actualizado.estado if pago_actualizado is not None else pago.estado
+        )
+        return SandboxConfirmResponse(
+            recibido=True,
+            procesado=procesado,
+            estado=estado_actual,
+        )
 
     async def _confirmar_pago(
         self, session: AsyncSession, payment_intent_id: str

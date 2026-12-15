@@ -1,9 +1,9 @@
 """DTOs de entrega, checkout de pago, webhook y consultas (ADR-0004)."""
 
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ZonaResponse(BaseModel):
@@ -74,3 +74,18 @@ class PedidoResponse(BaseModel):
 class WebhookResponse(BaseModel):
     recibido: bool = True
     procesado: bool = False
+
+
+SandboxResultado = Literal["succeeded", "insufficient_funds", "card_declined"]
+
+
+class SandboxConfirmInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    resultado: SandboxResultado
+
+
+class SandboxConfirmResponse(BaseModel):
+    recibido: bool = True
+    procesado: bool
+    estado: str
