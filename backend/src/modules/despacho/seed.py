@@ -1,21 +1,24 @@
-"""Seed idempotente de usuarios de backoffice (admin y motorizado) para HU-08.
+"""Seed bootstrap no destructivo de usuarios de backoffice (S-08 / H-09).
 
 Las credenciales se leen de variables de entorno; no hay valores por defecto
-hardcodeados. El seed se ejecuta al iniciar la app en entornos de prueba, en el
-primer request (tambien bajo ASGITransport, que no dispara el lifespan) o de forma
-explicita con SEED_RBAC_USERS=true.
+hardcodeados. Nunca sobrescribe cuentas ya existentes en MySQL (S-08).
+En APP_ENV=production ignora ENVIRONMENT y solo ejecuta bootstrap si no existe
+ningun usuario con rol='admin' y estado='activo' (H-09).
 """
 
 import asyncio
+import json
 import logging
 import os
+import uuid
 from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import get_settings
 from src.core.database import get_sessionmaker
+from src.core.logging import get_correlation_id
 from src.modules.auth.models import Usuario
 from src.modules.auth.security import hash_password
 
@@ -32,8 +35,19 @@ def _credential(env_name: str, setting_value: str) -> str:
     return (os.environ.get(env_name) or setting_value or "").strip()
 
 
+def _is_production() -> bool:
+    settings = get_settings()
+    app_env = (os.environ.get("APP_ENV") or settings.app_env or "").strip().lower()
+    return app_env == "production"
+
+
 def seed_enabled() -> bool:
     settings = get_settings()
+    if _is_production():
+        # H-09: en produccion se ignora ENVIRONMENT y solo se permite bootstrap
+        # explicito via SEED_RBAC_USERS=true.
+        return bool(settings.seed_rbac_users)
+
     env_values = {
         settings.app_env.lower(),
         os.environ.get("APP_ENV", "").lower(),
@@ -41,7 +55,7 @@ def seed_enabled() -> bool:
     }
     if env_values & _TEST_ENVS:
         return True
-    return settings.seed_rbac_users
+    return bool(settings.seed_rbac_users)
 
 
 def _seed_accounts() -> list[tuple[str, str, str]]:
@@ -62,15 +76,27 @@ def _seed_accounts() -> list[tuple[str, str, str]]:
 
 
 async def seed_rbac_users(session: AsyncSession) -> list[str]:
-    """Crea o actualiza de forma idempotente los usuarios admin/motorizado.
+    """Siembra en modo bootstrap no destructivo cuentas semilla inexistentes (S-08).
 
-    Si una credencial falta en el entorno, ese usuario se omite. Devuelve los
-    emails sembrados. No se registra la contrasena en logs.
+    - Nunca sobrescribe rol, estado ni password_hash de cuentas ya existentes.
+    - En APP_ENV=production solo siembra si no existe ningun admin activo (H-09).
+    - Emite log JSON estructurado por cada cuenta creada, sin contraseñas.
     """
-    sembrados: list[str] = []
+    if _is_production():
+        if not get_settings().seed_rbac_users:
+            return []
+        existing_admin = await session.scalar(
+            select(Usuario.id)
+            .where(Usuario.rol == "admin", Usuario.estado == "activo")
+            .limit(1)
+        )
+        if existing_admin is not None:
+            return []
+
+    creados: list[tuple[Usuario, str]] = []
     for email, password, rol in _seed_accounts():
         usuario: Optional[Usuario] = await session.scalar(
-            select(Usuario).where(Usuario.email == email)
+            select(Usuario).where(func.lower(Usuario.email) == email.lower())
         )
         if usuario is None:
             usuario = Usuario(
@@ -78,20 +104,34 @@ async def seed_rbac_users(session: AsyncSession) -> list[str]:
                 rol=rol,
                 estado="activo",
                 password_hash=hash_password(password),
+                debe_cambiar_password=False,
+                token_version=1,
             )
             session.add(usuario)
-        else:
-            usuario.rol = rol
-            usuario.estado = "activo"
-            usuario.password_hash = hash_password(password)
-        sembrados.append(email)
-    if sembrados:
+            await session.flush()
+            creados.append((usuario, rol))
+
+    if creados:
         await session.commit()
-    return sembrados
+        corr_id = get_correlation_id() or str(uuid.uuid4())
+        for usuario, rol in creados:
+            audit_payload = {
+                "correlation_id": corr_id,
+                "accion": "seed_bootstrap_usuario",
+                "actor_id": "system",
+                "usuario_objetivo_id": int(usuario.id),
+                "rol": rol,
+            }
+            logger.info(
+                json.dumps(audit_payload, ensure_ascii=False),
+                extra=audit_payload,
+            )
+
+    return [usuario.email for usuario, _rol in creados]
 
 
 async def ensure_seed_users() -> list[str]:
-    """Abre una sesion propia y ejecuta el seed idempotente."""
+    """Abre una sesion propia y ejecuta el seed bootstrap no destructivo."""
     sessionmaker = get_sessionmaker()
     async with sessionmaker() as session:
         try:
@@ -102,7 +142,7 @@ async def ensure_seed_users() -> list[str]:
 
 
 async def ensure_seed_users_once() -> None:
-    """Aplica el seed cuando cambian las credenciales configuradas por entorno.
+    """Aplica el seed bootstrap cuando cambian las credenciales configuradas por entorno.
 
     No se marca como completado si no hay credenciales, de modo que un proceso que
     arranco sin SEED_* puede sembrar en un request posterior cuando las variables
@@ -114,7 +154,10 @@ async def ensure_seed_users_once() -> None:
     accounts = _seed_accounts()
     if not accounts:
         return
-    signature = tuple((email, rol, password) for email, password, rol in accounts)
+    signature = (
+        _is_production(),
+        tuple((email, rol, password) for email, password, rol in accounts),
+    )
     if _seeded_signature == signature:
         return
     async with _seed_lock:
@@ -124,7 +167,10 @@ async def ensure_seed_users_once() -> None:
             emails = await ensure_seed_users()
             _seeded_signature = signature
             if emails:
-                logger.info("Seed RBAC aplicado para %s usuarios de backoffice", len(emails))
+                logger.info(
+                    "Seed bootstrap RBAC aplicado para %s usuarios nuevos",
+                    len(emails),
+                )
         except Exception as exc:  # pragma: no cover - se reintenta en el siguiente request
             logger.warning("No se pudo aplicar el seed RBAC: %s", type(exc).__name__)
 
@@ -143,7 +189,7 @@ class SeedRbacMiddleware:
 
 async def _main() -> None:
     emails = await ensure_seed_users()
-    print(f"Usuarios sembrados/actualizados: {', '.join(emails) if emails else 'ninguno'}")
+    print(f"Usuarios sembrados (bootstrap): {', '.join(emails) if emails else 'ninguno'}")
 
 
 if __name__ == "__main__":  # pragma: no cover

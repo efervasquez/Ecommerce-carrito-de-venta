@@ -49,14 +49,20 @@ def is_strong_password(password: str) -> bool:
     return has_lower and has_upper and has_digit
 
 
-def create_access_token(subject: str, rol: str, scopes: list[str]) -> str:
-    """Firma un JWT de acceso con claims RBAC: sub, rol, scopes y exp (ADR-0004)."""
+def create_access_token(
+    subject: str,
+    rol: str,
+    scopes: list[str],
+    token_version: int = 1,
+) -> str:
+    """Firma un JWT de acceso con claims RBAC y revocacion: sub, rol, scopes, tv y exp (ADR-0004 v2)."""
     settings = get_settings()
     now = datetime.now(timezone.utc)
     payload = {
         "sub": subject,
         "rol": rol,
         "scopes": scopes,
+        "tv": int(token_version),
         "iat": now,
         "exp": now + timedelta(seconds=settings.jwt_expires_seconds),
     }

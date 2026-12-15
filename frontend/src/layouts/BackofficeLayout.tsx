@@ -8,6 +8,7 @@ import {
   ShieldAlert,
   Store,
   Truck,
+  Users,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -30,9 +31,23 @@ interface NavItem {
 }
 
 const INVENTARIO_EDIT_RE = /^\/backoffice\/inventario\/[^/]+\/editar$/;
+const USUARIOS_EDIT_RE = /^\/backoffice\/usuarios\/[^/]+\/editar$/;
 
-function isOperationalRole(rol: string | undefined): rol is 'admin' | 'supervisor' | 'motorizado' {
-  return rol === 'admin' || rol === 'supervisor' || rol === 'motorizado';
+type OperationalRole =
+  | 'admin'
+  | 'supervisor'
+  | 'farmaceutico'
+  | 'operador'
+  | 'motorizado';
+
+function isOperationalRole(rol: string | undefined): rol is OperationalRole {
+  return (
+    rol === 'admin' ||
+    rol === 'supervisor' ||
+    rol === 'farmaceutico' ||
+    rol === 'operador' ||
+    rol === 'motorizado'
+  );
 }
 
 function isRouteAllowedForRole(rol: string | undefined, pathname: string): boolean {
@@ -44,11 +59,30 @@ function isRouteAllowedForRole(rol: string | undefined, pathname: string): boole
       INVENTARIO_EDIT_RE.test(pathname) ||
       pathname === '/backoffice/reclamos' ||
       pathname === '/backoffice/reportes' ||
+      pathname === '/backoffice/usuarios' ||
+      pathname === '/backoffice/usuarios/nuevo' ||
+      USUARIOS_EDIT_RE.test(pathname) ||
       pathname === '/salud'
     );
   }
   if (rol === 'supervisor') {
     return pathname === '/backoffice/reportes' || pathname === '/salud';
+  }
+  if (rol === 'farmaceutico') {
+    return (
+      pathname === '/backoffice/despacho' ||
+      pathname === '/backoffice/reclamos' ||
+      pathname === '/backoffice/reportes'
+    );
+  }
+  if (rol === 'operador') {
+    return (
+      pathname === '/backoffice/inventario' ||
+      pathname === '/backoffice/inventario/nuevo' ||
+      INVENTARIO_EDIT_RE.test(pathname) ||
+      pathname === '/backoffice/reclamos' ||
+      pathname === '/backoffice/reportes'
+    );
   }
   if (rol === 'motorizado') {
     return pathname === '/despacho';
@@ -56,7 +90,7 @@ function isRouteAllowedForRole(rol: string | undefined, pathname: string): boole
   return false;
 }
 
-function getMenuItems(rol: 'admin' | 'supervisor' | 'motorizado', reclamosEnabled: boolean): NavItem[] {
+function getMenuItems(rol: OperationalRole, reclamosEnabled: boolean): NavItem[] {
   if (rol === 'admin') {
     const items: NavItem[] = [
       { to: '/backoffice/despacho', label: 'Despacho', icon: Truck },
@@ -67,6 +101,7 @@ function getMenuItems(rol: 'admin' | 'supervisor' | 'motorizado', reclamosEnable
     }
     items.push(
       { to: '/backoffice/reportes', label: 'Reportes', icon: BarChart3 },
+      { to: '/backoffice/usuarios', label: 'Usuarios y Perfiles', icon: Users },
       { to: '/salud', label: 'Estado del sistema', icon: Activity },
       { to: '/', label: 'Ver tienda pública', icon: Store },
     );
@@ -81,6 +116,34 @@ function getMenuItems(rol: 'admin' | 'supervisor' | 'motorizado', reclamosEnable
     ];
   }
 
+  if (rol === 'farmaceutico') {
+    const items: NavItem[] = [
+      { to: '/backoffice/despacho', label: 'Despacho', icon: Truck },
+    ];
+    if (reclamosEnabled) {
+      items.push({ to: '/backoffice/reclamos', label: 'Reclamos', icon: ShieldAlert });
+    }
+    items.push(
+      { to: '/backoffice/reportes', label: 'Reportes', icon: BarChart3 },
+      { to: '/', label: 'Ver tienda pública', icon: Store },
+    );
+    return items;
+  }
+
+  if (rol === 'operador') {
+    const items: NavItem[] = [
+      { to: '/backoffice/inventario', label: 'Inventario', icon: Package },
+    ];
+    if (reclamosEnabled) {
+      items.push({ to: '/backoffice/reclamos', label: 'Reclamos', icon: ShieldAlert });
+    }
+    items.push(
+      { to: '/backoffice/reportes', label: 'Reportes', icon: BarChart3 },
+      { to: '/', label: 'Ver tienda pública', icon: Store },
+    );
+    return items;
+  }
+
   return [
     { to: '/despacho', label: 'Hoja de ruta', icon: MapPin },
     { to: '/', label: 'Ver tienda pública', icon: Store },
@@ -93,6 +156,7 @@ function getModuleTitle(pathname: string): string {
   if (pathname.startsWith('/backoffice/inventario')) return 'Inventario';
   if (pathname === '/backoffice/reclamos') return 'Reclamos';
   if (pathname === '/backoffice/reportes') return 'Reportes';
+  if (pathname.startsWith('/backoffice/usuarios')) return 'Usuarios y Perfiles';
   if (pathname === '/salud') return 'Estado del sistema';
   return 'Backoffice';
 }
@@ -100,6 +164,12 @@ function getModuleTitle(pathname: string): string {
 function getReturnTarget(rol: string | undefined): { to: string; label: string } {
   if (rol === 'admin' || rol === 'supervisor') {
     return { to: '/backoffice/reportes', label: 'Ir a Reportes' };
+  }
+  if (rol === 'farmaceutico') {
+    return { to: '/backoffice/despacho', label: 'Ir a Despacho' };
+  }
+  if (rol === 'operador') {
+    return { to: '/backoffice/inventario', label: 'Ir a Inventario' };
   }
   if (rol === 'motorizado') {
     return { to: '/despacho', label: 'Ir a Hoja de ruta' };
@@ -148,20 +218,7 @@ export const BackofficeLayout: React.FC<BackofficeLayoutProps> = ({ children }) 
     );
   }
 
-  // DP-4a: `/salud` en modo standalone sin 403 para guest, cliente y motorizado
-  if (pathname === '/salud' && rol !== 'admin' && rol !== 'supervisor') {
-    return (
-      <div className={styles.standaloneMain}>
-        <a href="#main-content" className="sr-only">
-          Saltar al contenido principal
-        </a>
-        <main id="main-content">
-          <ShellProvider>{children ?? <Outlet />}</ShellProvider>
-        </main>
-      </div>
-    );
-  }
-
+  // DA-01 B: se retira excepcion standalone DP-4a; /salud es exclusivo de admin y supervisor.
   const allowed = isRouteAllowedForRole(rol, pathname);
   const returnTarget = getReturnTarget(rol);
 
@@ -200,7 +257,8 @@ export const BackofficeLayout: React.FC<BackofficeLayoutProps> = ({ children }) 
       const isActive =
         item.to !== '/' &&
         (pathname === item.to ||
-          (item.to === '/backoffice/inventario' && pathname.startsWith('/backoffice/inventario')));
+          (item.to === '/backoffice/inventario' && pathname.startsWith('/backoffice/inventario')) ||
+          (item.to === '/backoffice/usuarios' && pathname.startsWith('/backoffice/usuarios')));
       return (
         <Link
           key={item.to}

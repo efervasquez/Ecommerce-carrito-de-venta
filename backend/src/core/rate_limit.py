@@ -16,6 +16,7 @@ AUTH_POST_PATHS = {
     "/api/v1/auth/login",
     "/api/v1/auth/recuperar",
     "/api/v1/auth/restablecer",
+    "/api/v1/auth/cambiar-contrasena",
 }
 
 CATALOG_GET_PATH = "/api/v1/catalogo/buscar"

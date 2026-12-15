@@ -1,40 +1,20 @@
-"""RBAC de reporteria del backoffice (HU-11, ADR-0004)."""
+"""RBAC de reporteria del backoffice (HU-11 / HU-12 / PA-10 / MD-02 A / S-05)."""
 
-from dataclasses import dataclass
-from typing import Optional
+from src.core.rbac import Principal, UNAUTHENTICATED, require_roles
 
-import jwt
-from fastapi import Depends, HTTPException
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+FORBIDDEN_REPORTES = "Acceso restringido al personal autorizado de reportería."
 
-from src.modules.auth.security import decode_access_token
+ROLES_REPORTES = {"admin", "supervisor", "farmaceutico", "operador"}
 
-_bearer = HTTPBearer(auto_error=False)
+require_reportero = require_roles(
+    *ROLES_REPORTES,
+    forbidden_detail=FORBIDDEN_REPORTES,
+)
 
-UNAUTHENTICATED = "No autenticado o token inválido."
-FORBIDDEN_REPORTES = "Acceso restringido a administradores y supervisores."
-
-ROLES_REPORTES = {"admin", "supervisor"}
-
-
-@dataclass(frozen=True)
-class Principal:
-    usuario_id: int
-    rol: str
-
-
-async def require_reportero(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
-) -> Principal:
-    """Exige sesion valida de admin o supervisor; 401 sin token, 403 para el resto."""
-    if credentials is None:
-        raise HTTPException(status_code=401, detail=UNAUTHENTICATED)
-    try:
-        payload = decode_access_token(credentials.credentials)
-        usuario_id = int(payload["sub"])
-        rol = str(payload.get("rol", ""))
-    except (KeyError, TypeError, ValueError, jwt.InvalidTokenError) as exc:
-        raise HTTPException(status_code=401, detail=UNAUTHENTICATED) from exc
-    if rol not in ROLES_REPORTES:
-        raise HTTPException(status_code=403, detail=FORBIDDEN_REPORTES)
-    return Principal(usuario_id=usuario_id, rol=rol)
+__all__ = [
+    "FORBIDDEN_REPORTES",
+    "Principal",
+    "ROLES_REPORTES",
+    "UNAUTHENTICATED",
+    "require_reportero",
+]

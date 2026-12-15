@@ -1,12 +1,15 @@
+from typing import Optional
+
 from pydantic import BaseModel, ConfigDict
 
 
 class RegistroRequest(BaseModel):
-    """Peticion de autoregistro: unico campo de correo electronico (HU-01)."""
+    """Peticion de autoregistro con correo electronico y consentimiento LPDP (HU-01 / HU-12)."""
 
     model_config = ConfigDict(extra="ignore")
 
     email: str
+    acepta_tratamiento_datos: Optional[bool] = None
 
 
 class ActivacionRequest(BaseModel):
@@ -44,6 +47,14 @@ class RestablecerRequest(BaseModel):
     password: str
 
 
+class CambiarContrasenaRequest(BaseModel):
+    """Peticion de cambio obligatorio de contrasena inicial (HU-12 / DA-02 A)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    nueva_password: str
+
+
 class MensajeResponse(BaseModel):
     """Respuesta generica con un unico mensaje visible."""
 
@@ -56,10 +67,11 @@ class UsuarioPublico(BaseModel):
     id: int
     email: str
     rol: str
+    debe_cambiar_password: bool = False
 
 
 class LoginResponse(BaseModel):
-    """Respuesta de login con JWT de acceso y perfil del usuario (ADR-0004)."""
+    """Respuesta de login con JWT de acceso y perfil del usuario (ADR-0004 v2)."""
 
     access_token: str
     token_type: str
@@ -74,3 +86,4 @@ class MeResponse(BaseModel):
     email: str
     rol: str
     estado: str
+    debe_cambiar_password: bool = False

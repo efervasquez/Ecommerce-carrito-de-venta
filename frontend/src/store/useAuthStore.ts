@@ -43,6 +43,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           id: perfil.id,
           email: perfil.email,
           rol: perfil.rol,
+          debe_cambiar_password: Boolean(perfil.debe_cambiar_password),
         });
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {

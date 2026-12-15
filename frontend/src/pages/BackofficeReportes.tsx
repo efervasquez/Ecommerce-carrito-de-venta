@@ -130,7 +130,7 @@ function fechaIso(fecha: Date): string {
 
 export const BackofficeReportes: React.FC = () => {
   const usuario = useAuthStore((state) => state.usuario);
-  const isAdmin = usuario?.rol === 'admin';
+  const canViewInventory = usuario?.rol === 'admin' || usuario?.rol === 'operador';
   const inRouter = useInRouterContext();
 
   const hoy = new Date();
@@ -336,11 +336,11 @@ export const BackofficeReportes: React.FC = () => {
           <div className={styles.inventarioGrid}>
             <div className={styles.panel}>
               <h3 className={styles.subTitle}>Stock bajo (&lt; 6 unidades)</h3>
-              <TablaStock items={inventario.stock_bajo} isAdmin={isAdmin} inRouter={inRouter} />
+              <TablaStock items={inventario.stock_bajo} isAdmin={canViewInventory} inRouter={inRouter} />
             </div>
             <div className={styles.panel}>
               <h3 className={styles.subTitle}>Quiebres de stock</h3>
-              <TablaStock items={inventario.quiebres} isAdmin={isAdmin} inRouter={inRouter} />
+              <TablaStock items={inventario.quiebres} isAdmin={canViewInventory} inRouter={inRouter} />
             </div>
             <div className={styles.panel}>
               <h3 className={styles.subTitle}>Mayor rotación</h3>

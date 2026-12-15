@@ -130,7 +130,11 @@ class DespachoService:
         actor_id: int,
     ) -> AsignacionResponse:
         motorizado = await session.get(Usuario, payload.motorizado_id)
-        if motorizado is None or motorizado.rol != "motorizado":
+        if (
+            motorizado is None
+            or motorizado.rol != "motorizado"
+            or motorizado.estado != "activo"
+        ):
             raise HTTPException(status_code=404, detail=MSG_MOTORIZADO_INVALIDO)
 
         numeros = list(dict.fromkeys(payload.pedido_numeros))

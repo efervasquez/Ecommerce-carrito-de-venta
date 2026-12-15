@@ -1,24 +1,16 @@
-"""Dependencia de autenticacion para los endpoints de pago y pedidos."""
+"""Dependencia de autenticacion para endpoints de pago, pedidos y OCR (S-05 / H-07)."""
 
-from typing import Optional
+from fastapi import Depends
 
-import jwt
-from fastapi import Depends, HTTPException
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from src.core.rbac import Principal, UNAUTHENTICATED, require_authenticated
 
-from src.modules.auth.security import decode_access_token
-
-_bearer = HTTPBearer(auto_error=False)
-UNAUTHENTICATED = "No autenticado o token inválido."
+_require_active_principal = require_authenticated(allow_password_change_pending=False)
 
 
 async def require_user_id(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
+    principal: Principal = Depends(_require_active_principal),
 ) -> int:
-    if credentials is None:
-        raise HTTPException(status_code=401, detail=UNAUTHENTICATED)
-    try:
-        payload = decode_access_token(credentials.credentials)
-        return int(payload["sub"])
-    except (KeyError, TypeError, ValueError, jwt.InvalidTokenError) as exc:
-        raise HTTPException(status_code=401, detail=UNAUTHENTICATED) from exc
+    return principal.usuario_id
+
+
+__all__ = ["UNAUTHENTICATED", "require_user_id"]

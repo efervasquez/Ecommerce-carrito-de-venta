@@ -13,6 +13,10 @@ export function getDefaultRouteForRole(rol: string): string {
       return '/backoffice/despacho';
     case 'supervisor':
       return '/backoffice/reportes';
+    case 'farmaceutico':
+      return '/backoffice/despacho';
+    case 'operador':
+      return '/backoffice/inventario';
     case 'motorizado':
       return '/despacho';
     case 'cliente':
@@ -53,6 +57,10 @@ export const Login: React.FC = () => {
     try {
       const response = await login(email.trim(), password);
       setSession(response.access_token, response.usuario);
+      if (response.usuario.debe_cambiar_password) {
+        navigate('/cambiar-contrasena');
+        return;
+      }
       const safeNext = getSafeNextPath(searchParams.get('next'));
       navigate(safeNext ?? getDefaultRouteForRole(response.usuario.rol));
     } catch (err) {

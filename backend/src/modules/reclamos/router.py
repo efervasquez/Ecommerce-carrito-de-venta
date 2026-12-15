@@ -14,7 +14,6 @@ from src.modules.reclamos.auth import (
     require_cliente,
     require_consulta,
     require_inspector,
-    require_roles,
 )
 from src.modules.reclamos.models import Reclamo
 from src.modules.reclamos.schemas import (
@@ -104,9 +103,7 @@ async def inspeccionar_reclamo(
 async def bloquear_reembolso(
     reclamo_id: int,
     payload: Optional[dict] = Body(default=None),
-    principal: Principal = Depends(
-        require_roles("cliente", "motorizado", "admin")
-    ),
+    principal: Principal = Depends(require_consulta),
 ) -> None:
     """Politica estricta de cero reembolsos (HU-09 crit.5)."""
     accion = ""

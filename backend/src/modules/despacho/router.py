@@ -8,8 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.core.database import get_db_session
 from src.modules.despacho.auth import (
     Principal,
-    require_admin,
-    require_admin_o_motorizado,
+    require_despacho_backoffice,
+    require_despacho_consulta,
     require_motorizado,
 )
 from src.modules.despacho.schemas import (
@@ -34,7 +34,7 @@ def get_despacho_service() -> DespachoService:
 async def listar_pedidos(
     estado: Optional[str] = Query(default=None),
     zona_id: Optional[int] = Query(default=None),
-    principal: Principal = Depends(require_admin_o_motorizado),
+    principal: Principal = Depends(require_despacho_consulta),
     session: AsyncSession = Depends(get_db_session),
     service: DespachoService = Depends(get_despacho_service),
 ) -> list[PedidoDespachoItem]:
@@ -49,7 +49,7 @@ async def listar_pedidos(
 
 @router.get("/motorizados", response_model=list[MotorizadoItem])
 async def listar_motorizados(
-    principal: Principal = Depends(require_admin),
+    principal: Principal = Depends(require_despacho_backoffice),
     session: AsyncSession = Depends(get_db_session),
     service: DespachoService = Depends(get_despacho_service),
 ) -> list[MotorizadoItem]:
@@ -58,7 +58,7 @@ async def listar_motorizados(
 
 @router.get("/zonas", response_model=list[ZonaDespachoResumen])
 async def resumen_zonas(
-    principal: Principal = Depends(require_admin),
+    principal: Principal = Depends(require_despacho_backoffice),
     session: AsyncSession = Depends(get_db_session),
     service: DespachoService = Depends(get_despacho_service),
 ) -> list[ZonaDespachoResumen]:
@@ -68,7 +68,7 @@ async def resumen_zonas(
 @router.post("/asignaciones", response_model=AsignacionResponse)
 async def asignar_lote(
     payload: AsignacionInput,
-    principal: Principal = Depends(require_admin),
+    principal: Principal = Depends(require_despacho_backoffice),
     session: AsyncSession = Depends(get_db_session),
     service: DespachoService = Depends(get_despacho_service),
 ) -> AsignacionResponse:
@@ -124,7 +124,7 @@ async def cambiar_estado(
 )
 async def historial_pedido(
     numero: str,
-    principal: Principal = Depends(require_admin_o_motorizado),
+    principal: Principal = Depends(require_despacho_consulta),
     session: AsyncSession = Depends(get_db_session),
     service: DespachoService = Depends(get_despacho_service),
 ) -> list[HistorialEstadoItem]:

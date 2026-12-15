@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import re
 import time
@@ -60,6 +61,15 @@ MENSAJE_TOKEN_EXPIRADO = "Token expirado. Inicie sesión nuevamente."
 MENSAJE_RESTABLECIMIENTO_OK = (
     "Contraseña restablecida exitosamente. Ya puedes iniciar sesión."
 )
+MENSAJE_LPDP_REQUERIDO = (
+    "Debes aceptar el uso de tu información personal (LPDP) para continuar con el registro."
+)
+MENSAJE_PASSWORD_IGUAL = (
+    "La nueva contraseña debe ser distinta a la contraseña inicial."
+)
+MENSAJE_SIN_CAMBIO_PENDIENTE = (
+    "No tienes un cambio obligatorio de contraseña pendiente."
+)
 
 # Hash ficticio para igualar el tiempo de respuesta ante emails inexistentes (anti-enumeracion).
 _DUMMY_BCRYPT_HASH = hash_password("contrasena-ficticia-para-timing-constante")
@@ -72,7 +82,13 @@ class AuthService:
         self.repository = repository or AuthRepository()
         self._background_tasks: Set[asyncio.Task] = set()
 
-    async def solicitar_registro(self, email: str, session: AsyncSession) -> str:
+    async def solicitar_registro(
+        self,
+        email: str,
+        session: AsyncSession,
+        *,
+        acepta_tratamiento_datos: Optional[bool] = None,
+    ) -> str:
         started = time.monotonic()
         try:
             email = email.strip()
@@ -80,11 +96,17 @@ class AuthService:
                 raise HTTPException(status_code=422, detail=MENSAJE_EMAIL_REQUERIDO)
             if not EMAIL_RE.match(email):
                 raise HTTPException(status_code=422, detail=MENSAJE_EMAIL_INVALIDO)
+            if acepta_tratamiento_datos is not True:
+                raise HTTPException(status_code=422, detail=MENSAJE_LPDP_REQUERIDO)
 
             usuario = await self.repository.get_usuario_by_email(session, email)
 
             if usuario is None:
-                usuario = await self.repository.create_usuario(session, email)
+                usuario = await self.repository.create_usuario(
+                    session,
+                    email,
+                    consentimiento_datos_en=utcnow(),
+                )
                 token, expira_en = await self._emitir_activacion(session, usuario.id)
                 await session.commit()
                 await self._publicar_activacion(email, token, expira_en)
@@ -124,7 +146,7 @@ class AuthService:
             raise HTTPException(status_code=400, detail=MENSAJE_TOKEN_INVALIDO)
 
         usuario = await self.repository.get_usuario_by_id(session, token_row.usuario_id)
-        if usuario is None:
+        if usuario is None or usuario.estado != "pendiente_activacion":
             raise HTTPException(status_code=400, detail=MENSAJE_TOKEN_INVALIDO)
 
         token_row.usado_en = utcnow()
@@ -189,13 +211,18 @@ class AuthService:
             )
 
         usuario = await self.repository.get_usuario_by_id(session, token_row.usuario_id)
-        if usuario is None:
+        if usuario is None or usuario.estado != "activo":
             raise HTTPException(
                 status_code=400, detail=MENSAJE_TOKEN_RECUPERACION_INVALIDO
             )
 
-        token_row.usado_en = utcnow()
+        ahora = utcnow()
+        token_row.usado_en = ahora
         await self.repository.set_usuario_password(session, usuario, hash_password(password))
+        # PA-11 A: restablecer limpia cambio obligatorio e invalida JWTs previos.
+        usuario.debe_cambiar_password = False
+        usuario.token_version = int(usuario.token_version) + 1
+        usuario.actualizado_en = ahora
         await self.repository.invalidate_unused_recovery_tokens(
             session, usuario.id, exclude_token_id=token_row.id
         )
@@ -220,24 +247,86 @@ class AuthService:
             raise HTTPException(status_code=401, detail=MENSAJE_LOGIN_FALLIDO)
 
         access_token = create_access_token(
-            subject=str(usuario.id), rol=usuario.rol, scopes=[usuario.rol]
+            subject=str(usuario.id),
+            rol=usuario.rol,
+            scopes=[usuario.rol],
+            token_version=int(usuario.token_version),
         )
         return {
             "access_token": access_token,
             "token_type": "bearer",
             "expires_in": get_settings().jwt_expires_seconds,
-            "usuario": {"id": usuario.id, "email": usuario.email, "rol": usuario.rol},
+            "usuario": {
+                "id": usuario.id,
+                "email": usuario.email,
+                "rol": usuario.rol,
+                "debe_cambiar_password": bool(usuario.debe_cambiar_password),
+            },
+        }
+
+    async def cambiar_contrasena_obligatoria(
+        self, usuario_id: int, nueva_password: str, session: AsyncSession
+    ) -> Dict[str, Any]:
+        usuario = await self.repository.get_usuario_by_id(session, usuario_id)
+        if usuario is None or usuario.estado != "activo":
+            raise HTTPException(status_code=401, detail=MENSAJE_NO_AUTENTICADO)
+
+        if not bool(usuario.debe_cambiar_password):
+            raise HTTPException(status_code=409, detail=MENSAJE_SIN_CAMBIO_PENDIENTE)
+
+        if not is_strong_password(nueva_password):
+            raise HTTPException(status_code=422, detail=MENSAJE_PASSWORD_DEBIL)
+
+        if usuario.password_hash and verify_password(nueva_password, usuario.password_hash):
+            raise HTTPException(status_code=422, detail=MENSAJE_PASSWORD_IGUAL)
+
+        ahora = utcnow()
+        usuario.password_hash = hash_password(nueva_password)
+        usuario.debe_cambiar_password = False
+        usuario.token_version = int(usuario.token_version) + 1
+        usuario.actualizado_en = ahora
+        await session.commit()
+
+        corr_id = get_correlation_id() or str(uuid.uuid4())
+        audit_payload = {
+            "correlation_id": corr_id,
+            "accion": "cambio_password_obligatorio",
+            "actor_id": int(usuario.id),
+            "usuario_objetivo_id": int(usuario.id),
+        }
+        logger.info(
+            json.dumps(audit_payload, ensure_ascii=False),
+            extra=audit_payload,
+        )
+
+        access_token = create_access_token(
+            subject=str(usuario.id),
+            rol=usuario.rol,
+            scopes=[usuario.rol],
+            token_version=int(usuario.token_version),
+        )
+        return {
+            "access_token": access_token,
+            "token_type": "bearer",
+            "expires_in": get_settings().jwt_expires_seconds,
+            "usuario": {
+                "id": usuario.id,
+                "email": usuario.email,
+                "rol": usuario.rol,
+                "debe_cambiar_password": False,
+            },
         }
 
     async def get_me(self, usuario_id: int, session: AsyncSession) -> Dict[str, Any]:
         usuario = await self.repository.get_usuario_by_id(session, usuario_id)
-        if usuario is None:
+        if usuario is None or usuario.estado != "activo":
             raise HTTPException(status_code=401, detail=MENSAJE_NO_AUTENTICADO)
         return {
             "id": usuario.id,
             "email": usuario.email,
             "rol": usuario.rol,
             "estado": usuario.estado,
+            "debe_cambiar_password": bool(usuario.debe_cambiar_password),
         }
 
     async def _emitir_activacion(

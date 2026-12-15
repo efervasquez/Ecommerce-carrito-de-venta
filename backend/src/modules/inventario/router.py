@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.database import get_db_session
-from src.modules.inventario.auth import Principal, require_admin
+from src.modules.inventario.auth import Principal, require_inventario
 from src.modules.inventario.schemas import (
     ProductoCreateInput,
     ProductoDetalle,
@@ -29,7 +29,7 @@ async def listar_productos(
     q: Optional[str] = Query(default=None),
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    principal: Principal = Depends(require_admin),
+    principal: Principal = Depends(require_inventario),
     session: AsyncSession = Depends(get_db_session),
     service: InventarioService = Depends(get_inventario_service),
 ) -> ProductoListadoResponse:
@@ -39,7 +39,7 @@ async def listar_productos(
 @router.get("/{producto_id}", response_model=ProductoDetalle)
 async def obtener_producto(
     producto_id: int,
-    principal: Principal = Depends(require_admin),
+    principal: Principal = Depends(require_inventario),
     session: AsyncSession = Depends(get_db_session),
     service: InventarioService = Depends(get_inventario_service),
 ) -> ProductoDetalle:
@@ -49,7 +49,7 @@ async def obtener_producto(
 @router.post("", response_model=ProductoDetalle, status_code=201)
 async def crear_producto(
     payload: ProductoCreateInput,
-    principal: Principal = Depends(require_admin),
+    principal: Principal = Depends(require_inventario),
     session: AsyncSession = Depends(get_db_session),
     service: InventarioService = Depends(get_inventario_service),
 ) -> ProductoDetalle:
@@ -60,7 +60,7 @@ async def crear_producto(
 async def actualizar_producto(
     producto_id: int,
     payload: ProductoUpdateInput,
-    principal: Principal = Depends(require_admin),
+    principal: Principal = Depends(require_inventario),
     session: AsyncSession = Depends(get_db_session),
     service: InventarioService = Depends(get_inventario_service),
 ) -> ProductoDetalle:
@@ -71,7 +71,7 @@ async def actualizar_producto(
 async def ajustar_stock(
     producto_id: int,
     payload: StockAjusteInput,
-    principal: Principal = Depends(require_admin),
+    principal: Principal = Depends(require_inventario),
     session: AsyncSession = Depends(get_db_session),
     service: InventarioService = Depends(get_inventario_service),
 ) -> StockAjusteResponse:
