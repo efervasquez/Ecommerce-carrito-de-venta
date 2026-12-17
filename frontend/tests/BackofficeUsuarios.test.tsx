@@ -331,8 +331,13 @@ describe('HU-12 Frontend — Usuarios RBAC, Cambio Obligatorio, PA-08, PA-10, PA
       });
       expect(screen.queryByRole('button', { name: /nuevo perfil|crear perfil|eliminar perfil/i })).toBeNull();
 
-      // Columnas estrictas de la tabla (sin columnas de nombre/teléfono/DNI/historial)
-      const headers = screen.getAllByRole('columnheader').map((th) => th.textContent?.trim());
+      // Columnas estrictas de la tabla (sin columnas de nombre/teléfono/DNI/historial).
+      // La tabla solo se monta cuando el fetch de usuarios resuelve (loading=false):
+      // se espera de forma asíncrona para no depender del orden en que resuelven
+      // /backoffice/perfiles y /backoffice/usuarios (flaky con maxWorkers=2).
+      const headers = (
+        await screen.findAllByRole('columnheader', { timeout: 5000 })
+      ).map((th) => th.textContent?.trim());
       expect(headers).toEqual([
         'Correo electrónico',
         'Perfil',

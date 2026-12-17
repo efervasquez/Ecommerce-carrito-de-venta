@@ -35,7 +35,7 @@
 | **Backend Regresión no-AMQP (7 suites)** | `pytest tests/test_{config,health,logging,kan14_settings_caracterizacion,kan25_despacho,kan27_iis_patch,kan33_pagos_sandbox}.py -v` | **55 passed, 0 failed** |
 | **Backend Regresión HU-11 (`PA-10` + `MD-02 A`)** | `pytest tests/test_hu11_reportes_backoffice.py -k "farmaceutico or operador or motorizado or sin_sesion" -v` | **8 passed, 0 failed** |
 | **Backend SAST (Bandit)** | `bandit -r src -ll` | **EXIT 0** (`0` Medium, `0` High en `7,193` LOC) |
-| **Backend Cobertura `≥ 85%`** | Verificación de `pytest-cov` / `coverage` en `backend/.venv` | **`NO VERIFICADO`** *(herramienta no instalada en `.venv` local; ver §5)* |
+| **Backend Cobertura `≥ 85%`** | Verificación de `pytest-cov` / `coverage` en `backend/.venv` | **`NO VERIFICADO`** *(herramienta no instalada en `.venv` local; ver §5)* — **✅ RESUELTO en CI: 98.00% agregado, ver addendum al final y `informes/VEREDICTO-CIERRE-HU-12.md`** |
 | **Frontend Vitest (Suite Completa)** | `cd frontend && npm test` | **31/31 archivos, 249/249 tests PASSED** (`BackofficeUsuarios`: `17/17`, `Kan19Fase0`: `40/40`) |
 | **Frontend Typecheck + Build** | `cd frontend && npm run build` (`tsc && vite build`) | **EXIT 0** (`8.35s`, 0 errores TS, chunks lazy separados para `BackofficeUsuarios`, `UsuarioForm`, `UsuarioEditar`) |
 
@@ -72,5 +72,11 @@
 ## 5. `NO VERIFICADO` (con total transparencia — requiere aceptación humana / validación en CI)
 
 1. **Entrega en vivo de mensajes en cola RabbitMQ `email.auth` (3 casos marcados `SKIPPED` en `test_hu12_usuarios_rbac.py` + corrida de suites históricas `test_hu01`..`test_hu11` que consumen `email.auth`):** el broker RabbitMQ (`127.0.0.1:5672`) no se encontraba levantado en este entorno local (`TcpTestSucceeded: False`). Todas las validaciones HTTP (`200`/`409`/`429`), persistencia/invalidación de filas en `tokens`, y logs JSON sin tokens sí pasaron en verde contra MySQL real; la validación AMQP completa correrá automáticamente en GitHub Actions CI (`services.rabbitmq: rabbitmq:3`).
-2. **Medición porcentual de cobertura `pytest-cov` (`≥ 85%`, `AGENTS.md §7` / `S-10`):** ni `pytest-cov` ni `coverage` están instalados en `backend/.venv` en este host (mismo escenario registrado en `informes/VEREDICTO-KAN-33.md:43`). Las 52 pruebas de `test_hu12_usuarios_rbac.py` y las 63 pruebas de regresión ejecutadas ejercitan de forma verificada todas las ramas funcionales, de error y de seguridad de `core/rbac.py`, `modules/usuarios/` y los deltas de `modules/auth/`.
+2. **Medición porcentual de cobertura `pytest-cov` (`≥ 85%`, `AGENTS.md §7` / `S-10`):** ni `pytest-cov` ni `coverage` están instalados en `backend/.venv` en este host (mismo escenario registrado en `informes/VEREDICTO-KAN-33.md:43`). Las 52 pruebas de `test_hu12_usuarios_rbac.py` y las 63 pruebas de regresión ejecutadas ejercitan de forma verificada todas las ramas funcionales, de error y de seguridad de `core/rbac.py`, `modules/usuarios/` y los deltas de `modules/auth/`. **→ RESUELTO en CI el `2026-12-16`: 98.00% agregado (ver addendum y `informes/VEREDICTO-CIERRE-HU-12.md`).**
 3. **Expiración natural de JWT (`3600s` → `"Token expirado. Inicie sesión nuevamente."`):** no es provocable en caja negra sin esperar 1 hora; verificado por inspección directa del manejo de `jwt.ExpiredSignatureError` en `backend/src/core/rbac.py:71-72`.
+
+---
+
+## Addendum de cierre (`2026-12-16`)
+
+El `NO VERIFICADO` **§5.2 (cobertura `≥ 85%`, `AGENTS.md §7`) quedó RESUELTO en CI**: gate `--cov-fail-under=85` sobre los 5 objetivos (`rbac`, `rate_limit`, `usuarios`, `auth`, `pagos`) en **forma de módulo**, con resultado **98.00% agregado** (1301 stmts / 26 miss, 485 passed / 0 failed) en el run `49968339339` del PR `#27`. Interpretación del `§7` fijada por **decisión humana** (`2026-12-15`): **total agregado ≥ 85%, no por módulo**. Evidencia completa, arbitrajes y matriz de trazabilidad en `informes/VEREDICTO-CIERRE-HU-12.md`.

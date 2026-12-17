@@ -15,5 +15,6 @@ __pycache__/
 .env
 test-results/
 playwright-report/
+accesos_user.txt
 dist/
 frontend/dist/
