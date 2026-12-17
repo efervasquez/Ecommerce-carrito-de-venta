@@ -116,8 +116,8 @@
 | Rol | Rutas |
 |---|---|
 | **TESTER** | `backend/tests/**`, `frontend/tests/**`, `frontend/src/**/*.test.tsx`, `frontend/src/**/*.spec.ts` |
-| **DEV** | `backend/src/**`, `backend/alembic/**`, `backend/alembic.ini`, `backend/pyproject.toml`, `backend/poetry.lock`, `backend/requirements.txt`, `backend/web.config`, `backend/.env.example`, `frontend/src/**` (excluyendo tests), `frontend/package.json`, `frontend/pnpm-lock.yaml`, `frontend/vite.config.*`, `frontend/tsconfig.*`, `frontend/index.html`, `frontend/public/**`, `infra/**` |
-| **Solo LEAD / humano** | `AGENTS.md`, `CLAUDE.md`, `.agents/**`, `.claude/**`, `SPRINT0.md`, `contratos/**`, `docs/**`, `HUs/**`, `adrs/**`, `TECH-DESIGN.md` |
+| **DEV** | `backend/src/**`, `backend/alembic/**`, `backend/alembic.ini`, `backend/pyproject.toml`, `backend/poetry.lock`, `backend/requirements.txt`, `backend/web.config`, `backend/.env.example`, `frontend/src/**` (excluyendo tests), `frontend/package.json`, `frontend/pnpm-lock.yaml`, `frontend/vite.config.*`, `frontend/tsconfig.*`, `frontend/index.html`, `frontend/public/**`, `infra/**`, `.github/workflows/**` |
+| **Solo LEAD / humano** | `AGENTS.md`, `CLAUDE.md`, `.agents/**`, `.claude/**`, `SPRINT0.md`, `contratos/**`, `docs/**`, `HUs/**`, `adrs/**`, `TECH-DESIGN.md`, `ControlCambios/**` |
 
 ## Regla de estados
 
