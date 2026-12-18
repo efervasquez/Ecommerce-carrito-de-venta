@@ -17,7 +17,7 @@
     "@tanstack/react-virtual": "^3.14.34",
     "lucide-react": "^1.91.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
@@ -28,7 +28,7 @@
     "@testing-library/react": "^16.0.1",
     "@types/node": "^26.6.12",
     "@types/react": "^18.3.32",
-    "@types/react-dom": "^18.3.7",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.1.4",
     "jsdom": "^31.2.0",
     "typescript": "^5.9.3",
