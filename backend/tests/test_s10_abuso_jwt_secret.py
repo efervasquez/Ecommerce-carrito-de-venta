@@ -110,8 +110,14 @@ def _forged_default_token() -> str:
 # ---------------------------------------------------------------------------
 
 
-def test_a1_produccion_sin_jwt_secret_lanza_excepcion_al_arrancar(monkeypatch, default_env):
-    # Given APP_ENV=production y JWT_SECRET ausente
+def test_a1_produccion_sin_jwt_secret_lanza_excepcion_al_arrancar(
+    monkeypatch, tmp_path, default_env
+):
+    # Given APP_ENV=production y JWT_SECRET ausente de TODAS las fuentes:
+    # sin variable de entorno (delenv) y sin .env (cwd a un directorio vacío).
+    # Sin este chdir, backend/.env (que ahora define JWT_SECRET) taparía el
+    # escenario "ausente" y la prueba no probaría lo que la spec dice.
+    monkeypatch.chdir(tmp_path)
     # When/Then: el arranque lanza excepción (la spec dice "excepción", no fija tipo)
     with pytest.raises(Exception):
         _build_app(monkeypatch, app_env=PRODUCTION, jwt_secret=None)
@@ -179,10 +185,28 @@ async def test_a6_token_firmado_con_el_default_es_rechazado_en_produccion(
 # ---------------------------------------------------------------------------
 
 
-def test_a7_development_sin_jwt_secret_lanza_excepcion_al_arrancar(monkeypatch, default_env):
-    # Given APP_ENV=development y JWT_SECRET ausente (decisión A7: todos los entornos)
+def test_a7_development_sin_jwt_secret_lanza_excepcion_al_arrancar(
+    monkeypatch, tmp_path, default_env
+):
+    # Given APP_ENV=development y JWT_SECRET ausente de TODAS las fuentes
+    # (misma consideración que A1: sin .env local que tapel el escenario).
+    monkeypatch.chdir(tmp_path)
     with pytest.raises(Exception):
         _build_app(monkeypatch, app_env="development", jwt_secret=None)
+
+
+@pytest.mark.parametrize("app_env", [PRODUCTION, "development"], ids=["prod", "dev"])
+def test_a1_a7_control_arranque_ok_con_secret_fuerte_sin_env_local(
+    monkeypatch, tmp_path, default_env, app_env
+):
+    # Control de causalidad de A1/A7a: mismo cwd sin .env, solo cambia el secreto
+    # (fuerte, >=32 bytes) -> el arranque funciona. Prueba que A1/A7a fallan por
+    # el secreto ausente y no por el chdir.
+    monkeypatch.chdir(tmp_path)
+    app = _build_app(monkeypatch, app_env=app_env, jwt_secret=STRONG_SECRET)
+
+    assert app is not None
+    assert hasattr(app, "routes")
 
 
 def test_a7_development_con_jwt_secret_vacio_lanza_excepcion_al_arrancar(

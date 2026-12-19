@@ -24,6 +24,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 
+from src.config import get_settings
 from src.core.rbac import (
     FORBIDDEN_DEFAULT,
     FORBIDDEN_PASSWORD_CHANGE_REQUIRED,
@@ -50,6 +51,15 @@ from src.modules.pagos.gateway import (
 # ---------------------------------------------------------------------------
 
 
+HS_ALGO = "HS256"
+
+# S-01/A7 (decisión humana, OPCIÓN A): JWT_SECRET ya no tiene default y debe ser
+# >=32 bytes, provisto por el entorno (.env local / JWT_SECRET de CI). Las pruebas
+# de resolve_principal/require_roles firman con el secreto efectivo del entorno de
+# pruebas; el valor histórico público ya no es un secreto válido.
+_TEST_SECRET = get_settings().jwt_secret
+
+
 def _creds(token: str) -> HTTPAuthorizationCredentials:
     return HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
 
@@ -57,10 +67,7 @@ def _creds(token: str) -> HTTPAuthorizationCredentials:
 def _token(sub="5", tv=1, **extra) -> str:
     payload = {"sub": sub, "rol": "admin", "scopes": ["admin"], "tv": tv}
     payload.update(extra)
-    return jwt.encode(payload, "insecure-dev-secret-cambiar-en-produccion", algorithm=HS_ALGO)
-
-
-HS_ALGO = "HS256"
+    return jwt.encode(payload, _TEST_SECRET, algorithm=HS_ALGO)
 
 
 def _expired_token() -> str:
@@ -73,7 +80,7 @@ def _expired_token() -> str:
         "iat": now - timedelta(hours=2),
         "exp": now - timedelta(hours=1),
     }
-    return jwt.encode(payload, "insecure-dev-secret-cambiar-en-produccion", algorithm=HS_ALGO)
+    return jwt.encode(payload, _TEST_SECRET, algorithm=HS_ALGO)
 
 
 def _usuario(
@@ -136,17 +143,17 @@ async def test_resolve_principal_sin_credential_401():
     [
         jwt.encode(
             {"rol": "admin", "scopes": ["admin"], "tv": 1},
-            "insecure-dev-secret-cambiar-en-produccion",
+            _TEST_SECRET,
             algorithm=HS_ALGO,
         ),  # sin sub
         jwt.encode(
             {"sub": "5", "rol": "admin", "scopes": ["admin"]},
-            "insecure-dev-secret-cambiar-en-produccion",
+            _TEST_SECRET,
             algorithm=HS_ALGO,
         ),  # sin tv
         jwt.encode(
             {"sub": "5", "rol": "admin", "scopes": ["admin"], "tv": True},
-            "insecure-dev-secret-cambiar-en-produccion",
+            _TEST_SECRET,
             algorithm=HS_ALGO,
         ),  # tv booleano
     ],
@@ -297,6 +304,8 @@ def stripe_settings(monkeypatch):
         app_env="test",
         stripe_secret_key="sk_test_123",
         stripe_webhook_secret="whsec_test",
+        # S-04: el fallback whsec_test ahora exige la bandera explícita SANDBOX_PAGOS.
+        sandbox_pagos=True,
         stripe_api_url="https://api.stripe.com/v1",
         checkout_prorroga_seconds=600,
         pedido_secuencia_base=10000,
