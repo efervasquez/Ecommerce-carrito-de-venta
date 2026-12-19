@@ -3,7 +3,7 @@
 | Información General | Detalle |
 | :--- | :--- |
 | **Fecha de Creación** | 27 de Septiembre de 2026 |
-| **Última Actualización** | 14 de Diciembre de 2026 (Control de Cambio CC-01 v1.1 — Gestión de Usuarios y Roles RBAC + Consentimiento LPDP + Cierre PA-08..PA-10, v1.9) |
+| **Última Actualización** | 18 de Diciembre de 2026 (Gobernanza Security Pass S-03/S-11 — Cierre PA-13 + RF-03.7, v1.10) |
 | **Estado** | Aprobado / Listo para HUs (`CC-01` v1.1 incorporado — 0 puntos abiertos) |
 | **Autores** | Product Manager / Solutions Architect |
 | **Público Objetivo** | Clientes recurrentes y nuevos de Botica la Luz y personal operativo del Backoffice |
@@ -22,6 +22,7 @@
 * **v1.7 (31/10/2026):** Decisión de negocio sobre la reserva de stock por tipo de sesión (derivada de la revisión de ADR 0016 anti-abuso). Se define que el cliente **invitado (guest)** reserva stock únicamente al llegar al checkout, mientras que el cliente **autenticado** reserva al agregar al carrito; ambos con vigencia de 24 horas y liberación automática (PA-06).
 * **v1.8 (31/10/2026):** Aprobación de los parámetros anti-abuso de reserva propuestos en el ADR 0016. Se fijan límites de cara al cliente (3 unidades por SKU, 10 productos por carrito guest) y controles técnicos (rate limit de 1 req/s con burst 5 al agregar al carrito, 3 inicios de checkout por minuto por IP, techo de 1 checkout guest activo con reservas o máximo 15 unidades reservadas por IP). Se formaliza mediante RF-03.6 y PA-07.
 * **v1.9 (14/12/2026):** Incorporación integral del Control de Cambio **`CC-01` (`v1.1 — Cerrado / Aprobado`, `HU-12: Gestión de Usuarios y Roles RBAC`)** con cierre de `PA-08`, `PA-09` y `PA-10` (**0 puntos abiertos**). Se separan oficialmente los 6 actores/perfiles del sistema (`cliente`, `admin`, `supervisor`, `farmaceutico`, `operador`, `motorizado`), habilitando a `farmaceutico` (Despacho, Reclamos y Reportes) y `operador` (Inventario incluida etiqueta `PA-02`, Reclamos y Reportes), ambos sin `/salud` ni `/backoffice/usuarios` (`PA-10`); se añade **`RF-09`** (acceso exclusivo `admin` con anti-lockout, perfiles predefinidos sin CRUD dinámico, alta exclusiva de staff con contraseña inicial DP-2 y cambio obligatorio en el 1.er login, listado de staff y clientes con baja lógica, edición de rol restringida únicamente entre perfiles de staff manteniendo `cliente` inmutable `PA-08`, revocación inmediata en BD `S-05`, auditoría en logs JSON + `creado_por`/`actualizado_en` y seed *bootstrap* no destructivo `S-08`); se actualiza **`RF-01`** (`RF-01.1` y `RF-01.3`) con consentimiento informado LPDP obligatorio en `/registro` persistido en `usuarios.consentimiento_datos_en` sin bloquear cuentas históricas; se prioriza `HU-12` como **`P0 / Must have`** para go-live real (`PA-09`); y se actualizan exclusiones (§3.2), `RNF-02` y criterios operativos/seguridad (§8).
+* **v1.10 (18/12/2026):** Cierre del Punto Abierto **PA-13** (Gobernanza del Security Pass): IP real (confianza en `X-Forwarded-For` solo desde proxy de confianza con último salto, `ADR-0019` §6) y topes de reserva de usuario autenticado (**RF-03.7**: 10 SKUs / 30 unidades por carrito, 3 u/SKU, una reserva activa por cuenta, sin exigir inicio de pago; límite por email/dominio diferido a monitoreo post-lanzamiento).
 
 ---
 
@@ -145,6 +146,7 @@ Con el Control de Cambio `CC-01` (`v1.1`, `DUDA-02` y `PA-08`/`PA-10`), los acto
 * **RF-03.4:** El carrito mantendrá la reserva de inventario vinculada a la sesión por un lapso de 24 horas; al transcurrir dicho tiempo sin formalizar el pago, el sistema liberará automáticamente la reserva devolviendo las existencias al catálogo.
 * **RF-03.5:** La reserva de stock se regirá por el tipo de sesión: el cliente **invitado (guest)** reservará únicamente al iniciar el checkout, mientras que el cliente **autenticado** reservará al agregar productos al carrito; en ambos casos la reserva expira y se libera automáticamente a las 24 horas (PA-06).
 * **RF-03.6:** El sistema aplicará límites anti-abuso de reserva: máximo **3 unidades por SKU** por carrito y **10 productos por carrito guest**; limitará la adición al carrito a **1 req/s con burst 5**; limitará el inicio de checkout a **3 por minuto por IP**; y permitirá un techo de **1 checkout guest activo con reservas (o máximo 15 unidades reservadas) por IP** (PA-07).
+* **RF-03.7:** El sistema aplicará topes anti-abuso al carrito de usuarios **autenticados**: máximo **10 productos (SKUs) distintos** y **30 unidades totales** por carrito, conservando el máximo de **3 unidades por SKU**; solo existirá **una sola reserva activa por cuenta**; la reserva **no exigirá inicio de pago** para nacer (rigen únicamente los topes y el TTL de 24 h de `RF-03.4`/`RF-03.5`); el límite de cuentas por email/dominio queda **diferido a monitoreo post-lanzamiento** (PA-13).
 
 ### RF-04: Logística Inversa y Gestión de Reclamos
 * **RF-04.1:** El sistema permitirá registrar reclamos por mal estado obligando a adjuntar la foto del producto dañado y el comprobante. Esto disparará la orden de despacho de un motorizado con un producto de reemplazo. El seguimiento administrativo en Backoffice (`/backoffice/reclamos`) estará habilitado para `admin`, `farmaceutico` y `operador` (`PA-10`).
@@ -222,7 +224,7 @@ Con el Control de Cambio `CC-01` (`v1.1`, `DUDA-02` y `PA-08`/`PA-10`), los acto
 
 ## 9. Puntos Abiertos (Resueltos — 0 puntos abiertos)
 
-Todos los puntos abiertos identificados en el proyecto (`PA-01` a `PA-10`) han sido definidos y cerrados formalmente por el Product Owner / Negocio:
+Todos los puntos abiertos identificados en el proyecto (`PA-01` a `PA-10`, más `PA-13`) han sido definidos y cerrados formalmente por el Product Owner / Negocio:
 
 ### 9.1 Resueltos el 31/10/2026 (`v1.6`–`v1.8`)
 
@@ -239,6 +241,13 @@ Todos los puntos abiertos identificados en el proyecto (`PA-01` a `PA-10`) han s
 * **PA-08 — Mutabilidad de rol en cuentas `cliente` al editar desde Backoffice (`HU-12`):** **RESUELTO (14/12/2026).** El cambio de rol en `/backoffice/usuarios` aplica **exclusivamente entre los 5 perfiles de staff** (`admin`, `supervisor`, `farmaceutico`, `operador`, `motorizado`) respetando anti-lockout. El rol **`cliente` es inmutable** (no se puede promover un `cliente` a staff ni degradar un staff a `cliente`; sobre cuentas `cliente` se admite únicamente consulta, suspensión/reactivación y soporte de credenciales). Formalizado en `RF-09.5` y §3.2.
 * **PA-09 — Priorización formal (Tier y clasificación MoSCoW) de `HU-12`:** **RESUELTO (14/12/2026).** `HU-12` queda clasificada oficialmente como **`P0 / Must have`** para go-live en producción real (prerrequisito por remediación de `S-05`/`S-08`, roles operativos `farmaceutico`/`operador` y consentimiento LPDP obligatorio en `/registro`). Formalizado en [PRIORIZACION-HUs.md](file:///C:/Temp2/Ecommerce-carrito-de-venta/docs/pm/PRIORIZACION-HUs.md).
 * **PA-10 — Acceso de `farmaceutico` y `operador` a módulos del Backoffice y alineación de `PA-02`:** **RESUELTO (14/12/2026).** Tanto **`farmaceutico`** como **`operador`** tienen acceso a **Reportes** (`/backoffice/reportes`) y **Reclamos** (`/backoffice/reclamos`), además de su módulo principal (`farmaceutico` en `/backoffice/despacho`; `operador` en `/backoffice/inventario` incluida la etiqueta manual `"Precios bajos"` de `PA-02`); ambos **sin acceso** a `/salud` ni `/backoffice/usuarios`. Formalizado en §4, `RF-04.1`, `RF-08.1` y `RF-09.2`.
+
+### 9.3 Resuelto el 18/12/2026 (Gobernanza Security Pass — `SECURITY-REPORT.md`)
+
+* **PA-13 — Gobernanza S-03 / S-11 (IP real y topes de reserva):** **RESUELTO (18/12/2026, aprobación humana "recomendado en todos").**
+  * **S-03 (IP real):** se confía en `X-Forwarded-For` **solo** cuando el peer es proxy de confianza (loopback/ARR), tomando el **último salto**; si la petición llega directa, el header se ignora. Habilitación de `DynamicIpRestrictions` (W-01) y URL Rewrite con exclusión de `q` (W-06) de `ADR-0019` §6 en **ventana de mantenimiento** (hoy `NO VERIFICADO`). Defensas en código: **techo global de reservas guest** y **límite de intentos por cuenta**.
+  * **S-11 (topes de reserva autenticada):** máximo **10 SKUs distintos** y **30 unidades totales** por carrito autenticado (conserva **3 u/SKU**), **una sola reserva activa por cuenta**, **sin exigir inicio de pago** para reservar; límite de cuentas por email/dominio **diferido a monitoreo post-lanzamiento**.
+  * Formalizado en **`RF-03.7`**, `ADR-0019` §6 y `ADR-0016`.
 
 ---
 
