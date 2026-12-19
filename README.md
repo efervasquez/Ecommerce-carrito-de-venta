@@ -12,7 +12,7 @@ Plataforma e-commerce web responsive con catálogo virtualizado, carrito con res
 ## Puesta en marcha local
 
 ### 1. Variables de entorno y base de datos
-1. Copia `backend/.env.example` a `backend/.env` y configura MySQL (`127.0.0.1:3306`), RabbitMQ (`5672`) y claves de Stripe en modo test (`STRIPE_*_KEY`).
+1. Copia `backend/.env.example` a `backend/.env` y configura MySQL (`127.0.0.1:3306`), RabbitMQ (`5672`), `JWT_SECRET` (obligatorio en todos los entornos, mínimo 32 bytes; el arranque falla si falta o usa el valor histórico) y las claves de Stripe en modo test (`STRIPE_*_KEY`). Para probar la confirmación de pago sin pasarela, activa además `SANDBOX_PAGOS=true` (por defecto queda deshabilitada).
 2. Ejecuta las migraciones Alembic (`0001` a `0008`):
    ```powershell
    cd backend
@@ -53,7 +53,7 @@ Vite levanta en `http://localhost:5173` con proxy `/api` hacia `http://127.0.0.1
   * `/catalogo/*` (`buscar`, `productos/{producto_id}`)
   * `/carrito`, `/carrito/items`, `/carrito/items/{producto_id}`, `/checkout`
   * `/ocr/recetas`, `/ocr/jobs/{job_id}`, `/ocr/jobs/{job_id}/confirmar`
-  * `/zonas`, `/direcciones`, `/pagos/webhook`, `/pagos/{payment_intent_id}`, `/pedidos/{numero}`
+  * `/zonas`, `/direcciones`, `/pagos/webhook`, `/pagos/{payment_intent_id}`, `/pagos/{payment_intent_id}/sandbox-confirmar`, `/pedidos/{numero}`
   * `/despacho/*` (`pedidos`, `zonas`, `motorizados`, `asignaciones`, `pedidos/pendientes`, `pedidos/mios`, `pedidos/{numero}/auto-asignar`, `pedidos/{numero}/estado`, `pedidos/{numero}/historial`)
   * `/reclamos/*` (alta, listado, detalle, reemplazo, `reembolso` → `405`, evidencias)
   * `/backoffice/productos/*` (listado, detalle, alta, edición y ajuste de stock)
