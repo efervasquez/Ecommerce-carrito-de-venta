@@ -244,6 +244,14 @@ class PagoService:
                 detail="Confirmación sandbox deshabilitada en este entorno.",
             )
 
+        # S-04: ademas del entorno, la confirmacion de pago sin pasarela exige la
+        # bandera explicita SANDBOX_PAGOS=true; sin ella el camino queda cerrado.
+        if not settings.sandbox_pagos:
+            raise HTTPException(
+                status_code=403,
+                detail="Confirmación sandbox deshabilitada en este entorno.",
+            )
+
         if not payment_intent_id.startswith("pi_test_"):
             raise HTTPException(
                 status_code=400,

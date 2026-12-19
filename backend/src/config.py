@@ -69,6 +69,11 @@ class Settings(BaseSettings):
     )
 
     # Pasarela de pagos Stripe Sandbox (ADR-0013). Sin secretos reales en el codigo.
+    # S-04: bandera explicita (fail-closed, por defecto false) que habilita los
+    # caminos de sandbox: fallback whsec_test del webhook y
+    # POST /pagos/{id}/sandbox-confirmar. En produccion sigue cerrado aunque
+    # la bandera este activa.
+    sandbox_pagos: bool = Field(default=False, alias="SANDBOX_PAGOS")
     stripe_secret_key: str = Field(default="", alias="STRIPE_SECRET_KEY")
     stripe_publishable_key: str = Field(default="", alias="STRIPE_PUBLISHABLE_KEY")
     stripe_webhook_secret: str = Field(default="", alias="STRIPE_WEBHOOK_SECRET")
