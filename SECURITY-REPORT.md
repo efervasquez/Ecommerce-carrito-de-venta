@@ -24,7 +24,7 @@ Auditoría de dependencias:
 
 ## Resumen ejecutivo
 
-El proyecto sigue con una base sólida y **mejoró en las áreas donde el pase 1 pidió cambios**: la revalidación de sesión (S-05) y el seed no destructivo (S-08) quedaron correctamente implementados y testeados, el verbo PATCH ya no queda bloqueado por IIS (S-15), el claim `scopes` se alineó al modelo por rol (S-17) y existe gate de cobertura ≥85% en CI (S-10, parcial). Los 3 hallazgos de mayor impacto del pase 1 **siguen abiertos y sin cambios**: secreto JWT por defecto (S-01), cookie de carrito guest sin firmar (S-02) y confianza ciega en `X-Forwarded-For` (S-03).
+El proyecto sigue con una base sólida y **mejoró en las áreas donde el pase 1 pidió cambios**: la revalidación de sesión (S-05) y el seed no destructivo (S-08) quedaron correctamente implementados y testeados, el verbo PATCH ya no queda bloqueado por IIS (S-15), el claim `scopes` se alineó al modelo por rol (S-17) y existe gate de cobertura ≥85% en CI (S-10, parcial). Los 3 hallazgos de mayor impacto del pase 1: **S-01 (secreto JWT por defecto) quedó remediado en PR #38 (19/12/2026)**; siguen abiertos la cookie de carrito guest sin firmar (S-02) y la confianza ciega en `X-Forwarded-For` (S-03).
 
 El cambio funcional más relevante de este periodo es el **endpoint `POST /pagos/{id}/sandbox-confirmar`** (KAN-33): permite confirmar un pago sin pasar por Stripe. Está bloqueado en producción y con clave real configurada (fail-closed), pero amplía el alcance de S-04: en cualquier entorno no productivo mal expuesto, basta una petición autenticada para confirmar un pedido sin pagar, sin necesidad de forjar firmas de webhook. El único hallazgo nuevo de este pase es una vulnerabilidad moderada de dependencias (N-01, tooling de build).
 
@@ -44,15 +44,15 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 
 ## Findings
 
-**Estado respecto al pase 1 (11/12/2026):** verificados como **remediados**: S-05, S-08, S-15, S-17 · **parcial**: S-10 · **siguen abiertos**: S-01, S-02, S-04, S-06, S-07, S-09, S-12, S-13, S-14, S-16 · **decididos (fix pendiente)**: S-03, S-11 · **nuevos en este pase**: N-01.
+**Estado respecto al pase 1 (11/12/2026):** verificados como **remediados**: S-01 (PR #38, 19/12), S-04 (parcial, PR #38, 19/12), S-05, S-08, S-15, S-17 · **parcial**: S-10 · **siguen abiertos**: S-02, S-06, S-07, S-09, S-12, S-13, S-14, S-16 · **decididos (fix pendiente)**: S-03, S-11 · **nuevos en este pase**: N-01.
 
 ### CRITICAL
 
-#### S-01 — Secreto JWT por defecto público y sin validación de arranque
+#### S-01 — Secreto JWT por defecto público y sin validación de arranque — *(REMEDIADO en PR #38, 19/12/2026)*
 
 - **ID:** S-01
 - **Title:** Secreto JWT por defecto público y sin validación de arranque
-- **Severity:** CRITICAL
+- **Severity:** CRITICAL → **REMEDIADO** (PR #38, 19/12/2026)
 - **Confidence:** HIGH
 - **Category:** Secretos en código / autenticación / configuración insegura por defecto
 - **Affected artifact:** Código (`backend/src/config.py`, `backend/src/modules/auth/security.py`) y despliegue (`backend/web.config`, `backend/.env`)
@@ -67,7 +67,8 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 - **Existing mitigation:** Ninguno efectivo. La revalidación S-05 no ayuda: el atacante elige un `sub`/`tv` válidos si conoce (o consulta) la BD… y basta un `sub` de usuario activo.
 - **Recommended remediation:** Eliminar el default y fallar el arranque si `APP_ENV=production` y `JWT_SECRET` está vacío o es el valor histórico; exigir longitud mínima (≥32 bytes); definir el secreto como variable de entorno del sistema fuera de la raíz web; rotar al desplegar.
 - **Suggested verification:** Test de arranque que con `APP_ENV=production` y secreto ausente/default lance excepción; test que un token firmado con el default sea rechazado en producción.
-- **Required change type:** `CODE FIX`
+- **Required change type:** *(cerrado — PR #38, 19/12/2026)*
+- **Fix aplicado (PR #38, 19/12/2026):** se eliminó el default y `Settings` valida `JWT_SECRET` en **todos** los entornos (decisión humana A7 = OPCIÓN A): ausente/vacío/histórico/<32 bytes → `ValidationError`. `.env.example` con ejemplo ≥32B y `JWT_SECRET` en CI (alembic + pytest). Verificado por `backend/tests/test_s10_abuso_jwt_secret.py` (A1–A7) y suite completa (506 passed / cobertura 99.34%).
 
 ### HIGH
 
@@ -112,11 +113,11 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 - **Suggested verification:** Tests con/sin proxy de confianza; 429 sostenido aunque el header cambie; verificación en IIS del módulo de restricciones dinámicas.
 - **Required change type:** `DESIGN / ADR CHANGE`
 
-#### S-04 — Bypass de pago en entornos no productivos: webhook con secreto público, `PaymentIntent` falso y nuevo endpoint `sandbox-confirmar`
+#### S-04 — Bypass de pago en entornos no productivos: webhook con secreto público, `PaymentIntent` falso y nuevo endpoint `sandbox-confirmar` — *(REMEDIADO parcial en PR #38, 19/12/2026)*
 
 - **ID:** S-04
 - **Title:** Confirmación de pedidos sin pago cuando faltan secretos de Stripe (ampliado con sandbox KAN-33)
-- **Severity:** HIGH
+- **Severity:** HIGH → **REMEDIADO (parcial)** (PR #38, 19/12/2026)
 - **Confidence:** HIGH
 - **Category:** Lógica de negocio / integración de pagos / configuración insegura por defecto
 - **Affected artifact:** Código (`backend/src/modules/pagos/gateway.py`, `service.py`, `router.py`) y configuración (`backend/.env`, `frontend/vite.config.ts`)
@@ -133,7 +134,8 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 - **Existing mitigation:** Fail-closed en producción (403/False), monto siempre desde BD, HMAC en tiempo constante, tests KAN-33 PCI-safe.
 - **Recommended remediation:** Exigir bandera explícita además del entorno (`SANDBOX_PAGOS=true`) para el endpoint y el fallback `whsec_test`; arranque fallido en producción si faltan claves; comprobar `amount`/`currency` del evento contra `Pago`; decidir el camino a Stripe.js real (hoy los stubs son permanentes).
 - **Suggested verification:** Test: en `APP_ENV=development` sin bandera, `sandbox-confirmar` devuelve 403; webhook `whsec_test` rechazado sin bandera; arranque en producción sin claves falla.
-- **Required change type:** `CODE FIX`
+- **Required change type:** *(cerrado parcial — PR #38, 19/12/2026)*
+- **Fix aplicado (parcial, PR #38, 19/12/2026):** bandera explícita `SANDBOX_PAGOS=true` (default `false`): el fallback `whsec_test` y `POST /pagos/{id}/sandbox-confirmar` quedan fail-closed (403) sin la bandera; producción siempre cerrada (normalizado `APP_ENV`). Verificado por `backend/tests/test_s10_abuso_sandbox_pagos.py` (B0–B6). **Queda pendiente:** arranque fallido en producción si faltan claves Stripe, comprobar `amount`/`currency` del evento contra `Pago`, y decidir el camino a Stripe.js real (stubs permanentes).
 
 ### MEDIUM
 
