@@ -47,8 +47,8 @@ Interfaz observable: `POST /api/v1/pagos/{payment_intent_id}/sandbox-confirmar` 
 2. `informes/TESTER-S10.md`: tabla caso de la spec → prueba, cómo se corren, salida de la corrida, cobertura, ajustes de C1 y pendientes `NO VERIFICADO`.
 3. Aviso `ENTREGA TESTER` al LEAD con copia al orquestador.
 
-## Preguntas abiertas (antes de escribir las pruebas)
+## Preguntas abiertas (antes de escribir las pruebas) — RESUELTAS
 
-1. **Código exacto de B1:** el encargo dice "403/503". La verificación es textual: necesito que la spec/ENTREGA DEV fije **uno** (¿403 o 503?). Si DEV aún no lo ha fijado, pregunto al LEAD y espero; no acepto "uno de los dos" en la prueba.
-2. **A7 — `JWT_SECRET` en `APP_ENV=development` sin variable:** la spec solo define el fail-closed en producción ("fallar el arranque si `APP_ENV=production`…"). ¿En development con el default eliminado arranca con otro mecanismo, exige secreto igual, o queda fuera de esta ronda? No elijo: espero confirmación.
-3. **Rama del TESTER:** ¿commito en la misma `security/fix-s01-s04` o en rama paralela (p. ej. `security/s10-tests-abuso`)?
+1. **Código exacto de B1:** resuelto → **403** textual (decisión del LEAD desde `SECURITY-REPORT.md:135`).
+2. **A7 — `JWT_SECRET` en `APP_ENV=development` sin variable:** resuelto → **decisión humana (orquestador): OPCIÓN A, fail-closed en TODOS los entornos**. A7 se escribió como caso normal: ausente/vacío/histórico/<32 bytes → excepción en development igual que en producción; ≥32 bytes → arranca. `.env.example`/CI proveen el valor de ejemplo.
+3. **Rama del TESTER:** resuelto → **misma rama del DEV** (`security/fix-s01-s04`), commits solo en mis rutas con prefijo `[TESTER]`.

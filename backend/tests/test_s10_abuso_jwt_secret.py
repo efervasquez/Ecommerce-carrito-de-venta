@@ -19,10 +19,14 @@ Casos:
   A4 producción + secreto < 32 bytes   -> excepción
   A5 producción + secreto fuerte ≥ 32  -> arranca (control: causalidad de A1-A4)
   A6 token HS256 firmado con el default -> 401 en producción
+  A7 development (todos los entornos)   -> fail-closed igual que producción:
+      ausente -> excepción; valor histórico -> excepción; <32 bytes -> excepción;
+      ≥32 bytes -> arranca (control)
 
-A7 (JWT_SECRET en APP_ENV=development sin variable): PENDIENTE DE DECISIÓN
-HUMANA — escalado por el LEAD; la spec solo define fail-closed en producción
-(SECURITY-REPORT.md:68), no se decide aquí.
+A7 — DECISIÓN HUMANA (orquestador, OPCIÓN A): fail-closed en TODOS los
+entornos, no solo en producción; el valor histórico se rechaza en todos lados y
+la longitud mínima ≥32 bytes aplica en todos lados. `.env.example`/CI proveen el
+valor de ejemplo. El caso queda como caso normal (ya no está pendiente).
 """
 
 from __future__ import annotations
@@ -168,3 +172,45 @@ async def test_a6_token_firmado_con_el_default_es_rechazado_en_produccion(
 
     # Token con claims válidos pero firma con el secreto histórico -> 401.
     assert resp.status_code == 401, resp.text
+
+
+# ---------------------------------------------------------------------------
+# A7: fail-closed en TODOS los entornos (decisión humana — OPCIÓN A)
+# ---------------------------------------------------------------------------
+
+
+def test_a7_development_sin_jwt_secret_lanza_excepcion_al_arrancar(monkeypatch, default_env):
+    # Given APP_ENV=development y JWT_SECRET ausente (decisión A7: todos los entornos)
+    with pytest.raises(Exception):
+        _build_app(monkeypatch, app_env="development", jwt_secret=None)
+
+
+def test_a7_development_con_jwt_secret_vacio_lanza_excepcion_al_arrancar(
+    monkeypatch, default_env
+):
+    with pytest.raises(Exception):
+        _build_app(monkeypatch, app_env="development", jwt_secret="")
+
+
+def test_a7_development_con_jwt_secret_historico_lanza_excepcion_al_arrancar(
+    monkeypatch, default_env
+):
+    # El valor histórico se rechaza en todos lados (A7).
+    with pytest.raises(Exception):
+        _build_app(monkeypatch, app_env="development", jwt_secret=DEFAULT_SECRET)
+
+
+def test_a7_development_con_jwt_secret_menor_a_32_bytes_lanza_excepcion(
+    monkeypatch, default_env
+):
+    # La longitud mínima ≥32 bytes aplica en todos los entornos (A7).
+    with pytest.raises(Exception):
+        _build_app(monkeypatch, app_env="development", jwt_secret="x" * 31)
+
+
+def test_a7_development_con_jwt_secret_fuerte_arranca(monkeypatch, default_env):
+    # Control A7: en development, secreto ≥32 bytes -> el arranque funciona.
+    app = _build_app(monkeypatch, app_env="development", jwt_secret=STRONG_SECRET)
+
+    assert app is not None
+    assert hasattr(app, "routes")
