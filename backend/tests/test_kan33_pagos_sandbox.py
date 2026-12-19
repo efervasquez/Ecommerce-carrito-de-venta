@@ -136,6 +136,11 @@ def _build_app(monkeypatch, *, app_env: str = "development", stripe_secret_key: 
     monkeypatch.setenv("APP_ENV", app_env)
     monkeypatch.setenv("ENVIRONMENT", app_env)
     monkeypatch.setenv("STRIPE_SECRET_KEY", stripe_secret_key)
+    # S-04: los flujos de sandbox (sandbox-confirmar / webhook whsec_test) solo
+    # están habilitados con la bandera explícita SANDBOX_PAGOS=true; las pruebas
+    # de KAN-33 describen esos flujos, así que la bandera queda activa aquí. Los
+    # escenarios "sin bandera" (fail-closed) los cubre test_s10_abuso_sandbox_pagos.py.
+    monkeypatch.setenv("SANDBOX_PAGOS", "true")
     _clear_settings_cache()
 
     import src.main as main_mod

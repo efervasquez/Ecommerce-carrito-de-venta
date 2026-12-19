@@ -27,6 +27,11 @@ def default_env():
         "LOG_LEVEL": "INFO",
         "CORS_ORIGINS": "http://localhost:5173",
         "ENVIRONMENT": "testing",
+        # S-04: la confirmación de pago en sandbox (sandbox-confirmar y webhook
+        # whsec_test) exige la bandera explícita SANDBOX_PAGOS=true. El entorno de
+        # pruebas habilita el sandbox para los flujos de HU-07/08/09/11. Los
+        # escenarios fail-closed "sin bandera" los cubre test_s10_abuso_sandbox_pagos.py.
+        "SANDBOX_PAGOS": "true",
     }
     with patch.dict(os.environ, test_env, clear=False):
         yield test_env

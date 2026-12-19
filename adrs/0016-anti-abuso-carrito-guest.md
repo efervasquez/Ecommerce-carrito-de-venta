@@ -50,7 +50,11 @@ superficie de abuso sin castigar la navegación anónima. Esta decisión quedó 
    - Si un script intenta superar el techo, el sistema rechaza la nueva reserva y exige iniciar sesión.
 
 Los límites son **configurables** (no hardcodeados) y pueden ajustarse por PM/BA sin redespliegue.
-Los carritos de usuarios autenticados pueden tener límites más amplios o sin límite (a definir por PM/BA).
+Los carritos de usuarios autenticados aplican los topes concretos (decisión humana 18/12/2026,
+S-11, "recomendado en todos"): máximo **10 SKUs distintos** y **30 unidades totales** por carrito
+(conservando el tope de **3 unidades por SKU**), **una sola reserva activa por cuenta** y **no se
+exige inicio de pago para reservar** (solo rigen los topes y el TTL de 24 h). El límite de cuentas
+por email/dominio queda **diferido a monitoreo post-lanzamiento**.
 
 ## Alternativas consideradas
 

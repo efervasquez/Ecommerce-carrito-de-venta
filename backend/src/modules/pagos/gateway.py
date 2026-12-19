@@ -94,7 +94,14 @@ def verify_webhook_signature(payload: bytes, signature_header: Optional[str]) ->
     settings = get_settings()
     secret = settings.stripe_webhook_secret
     if not secret:
-        if settings.app_env == "production":
+        # S-04: el secreto de prueba solo se acepta con la bandera explicita
+        # SANDBOX_PAGOS=true y jamas en produccion (fail-closed). Antes la
+        # comparacion era sensible a mayusculas: APP_ENV=Production abria el
+        # fallback, por eso se normaliza el valor.
+        if (
+            settings.app_env.strip().lower() == "production"
+            or not settings.sandbox_pagos
+        ):
             return False
         secret = TEST_WEBHOOK_SECRET
 

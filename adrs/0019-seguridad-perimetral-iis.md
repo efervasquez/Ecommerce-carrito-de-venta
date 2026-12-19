@@ -72,6 +72,26 @@ Configurar en `web.config` o en el middleware de FastAPI:
 - `maxUrl`: **4096 bytes**.
 - Rechazar verbos HTTP no utilizados: solo `GET`, `POST`, `PUT`, `DELETE`, `OPTIONS`.
 
+### 6. IP real y confianza en `X-Forwarded-For` (S-03)
+
+Decisión humana de gobernanza del Security Pass (18/12/2026, "recomendado en todos"):
+
+- **Confianza condicionada al peer:** la IP real del cliente se toma de `X-Forwarded-For`
+  **solo cuando el peer que entrega la petición es un proxy de confianza** (loopback / ARR de
+  IIS). En ese caso se toma **el último salto** del encadenado (la última IP, que es la que
+  vio el proxy de confianza).
+- **Llegada directa:** si la petición llega de un peer que no es proxy de confianza, el header
+  se **ignora** y se usa la IP del socket. Nunca se acepta un `X-Forwarded-For` enviado por un
+  cliente directo.
+- **Capa perimetral en el servidor IIS real:** habilitar `DynamicIpRestrictions` (W-01) y las
+  reglas de URL Rewrite con la exclusión del parámetro `q` (W-06) de las secciones 1 y 2 de
+  este ADR durante la **ventana de mantenimiento**. **Estado hoy: `NO VERIFICADO`** — el
+  `web.config` del repo no declara `<dynamicIpSecurity>` ni `<rewrite>` (S-06) y la prueba en
+  el servidor IIS real queda pendiente de dicha ventana.
+- **Defensas adicionales en código** (válidas aunque IIS aún no esté habilitado):
+  - **techo global de reservas guest concurrentes** (ADR 0016, capa 5);
+  - **límite de intentos por cuenta** (fuerza bruta por usuario, complementario al límite por IP).
+
 ## Alternativas consideradas
 
 - **WAF de terceros (ModSecurity para IIS)** — más completo con reglas OWASP CRS, pero añade

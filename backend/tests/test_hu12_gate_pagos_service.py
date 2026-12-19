@@ -213,6 +213,10 @@ def settings(monkeypatch):
         app_env="test",
         stripe_secret_key="",
         stripe_webhook_secret="whsec_test",
+        # S-04: confirmar_sandbox exige la bandera explícita SANDBOX_PAGOS=true;
+        # sin ella el camino queda cerrado (403). Los casos fail-closed (producción
+        # / clave real / sin bandera) se cubren en tests dedicados.
+        sandbox_pagos=True,
         stripe_api_url="https://api.stripe.com/v1",
         checkout_prorroga_seconds=600,
         pedido_secuencia_base=10000,

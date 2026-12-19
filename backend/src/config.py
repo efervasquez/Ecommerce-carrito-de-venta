@@ -2,8 +2,13 @@ import json
 import os
 from functools import lru_cache
 from typing import List, Tuple, Union
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# S-01 (SECURITY-REPORT.md): valor historico publico que ya no se acepta en
+# ningun entorno; se conserva solo para rechazarlo de forma explicita.
+JWT_SECRET_HISTORICO = "insecure-dev-secret-cambiar-en-produccion"
+JWT_SECRET_MIN_BYTES = 32
 
 
 class Settings(BaseSettings):
@@ -30,9 +35,11 @@ class Settings(BaseSettings):
     )
 
     # Seguridad y Autenticacion (ADR-0004, ADR-0017, ADR-0018)
-    jwt_secret: str = Field(
-        default="insecure-dev-secret-cambiar-en-produccion", alias="JWT_SECRET"
-    )
+    # S-01: sin valor por defecto (el default historico era publico). El secreto
+    # se define por variable de entorno y es obligatorio en todos los entornos:
+    # si falta, esta vacio, es el valor historico o mide menos de 32 bytes, el
+    # arranque falla (ver validar_jwt_secret).
+    jwt_secret: str = Field(default="", alias="JWT_SECRET")
     jwt_expires_seconds: int = Field(default=3600, alias="JWT_EXPIRES_SECONDS")
     frontend_base_url: str = Field(
         default="https://localhost:5173", alias="FRONTEND_BASE_URL"
@@ -63,6 +70,11 @@ class Settings(BaseSettings):
     )
 
     # Pasarela de pagos Stripe Sandbox (ADR-0013). Sin secretos reales en el codigo.
+    # S-04: bandera explicita (fail-closed, por defecto false) que habilita los
+    # caminos de sandbox: fallback whsec_test del webhook y
+    # POST /pagos/{id}/sandbox-confirmar. En produccion sigue cerrado aunque
+    # la bandera este activa.
+    sandbox_pagos: bool = Field(default=False, alias="SANDBOX_PAGOS")
     stripe_secret_key: str = Field(default="", alias="STRIPE_SECRET_KEY")
     stripe_publishable_key: str = Field(default="", alias="STRIPE_PUBLISHABLE_KEY")
     stripe_webhook_secret: str = Field(default="", alias="STRIPE_WEBHOOK_SECRET")
@@ -107,6 +119,30 @@ class Settings(BaseSettings):
                     pass
             return [origin.strip() for origin in v_trimmed.split(",") if origin.strip()]
         return v
+
+    @model_validator(mode="after")
+    def validar_jwt_secret(self) -> "Settings":
+        """S-01: arranque fail-closed en todos los entornos (decision A7, opcion A).
+
+        JWT_SECRET es obligatorio sin importar APP_ENV: si falta, esta vacio, es
+        el valor historico o mide menos de JWT_SECRET_MIN_BYTES bytes, no se
+        construye Settings y la aplicacion no arranca.
+        """
+        if not self.jwt_secret:
+            raise ValueError(
+                "JWT_SECRET no esta definido: es obligatorio en todos los "
+                "entornos (S-01)."
+            )
+        if self.jwt_secret == JWT_SECRET_HISTORICO:
+            raise ValueError(
+                "JWT_SECRET usa el valor historico publico: genera uno nuevo de "
+                f"al menos {JWT_SECRET_MIN_BYTES} bytes (S-01)."
+            )
+        if len(self.jwt_secret.encode("utf-8")) < JWT_SECRET_MIN_BYTES:
+            raise ValueError(
+                f"JWT_SECRET debe medir al menos {JWT_SECRET_MIN_BYTES} bytes (S-01)."
+            )
+        return self
 
     @property
     def database_url(self) -> str:
