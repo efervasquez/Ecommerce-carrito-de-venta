@@ -77,6 +77,9 @@ jobs:
           MYSQL_USER: test_user
           MYSQL_PASSWORD: test_password
           MYSQL_DB: test_botica
+          # S-01: sin default en Settings; la suite firma/verifica con este
+          # secreto de PRUEBAS de CI (>=32 bytes). Nunca usar en produccion.
+          JWT_SECRET: s10-ci-jwt-secret-0123456789abcdef-pruebas
         run: pytest -q --color=no --cov=src.core.rbac --cov=src.core.rate_limit --cov=src.modules.usuarios --cov=src.modules.auth --cov=src.modules.pagos --cov-report=term-missing --cov-fail-under=85
 
   frontend:

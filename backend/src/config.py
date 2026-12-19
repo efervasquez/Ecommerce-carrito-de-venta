@@ -2,8 +2,13 @@ import json
 import os
 from functools import lru_cache
 from typing import List, Tuple, Union
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# S-01 (SECURITY-REPORT.md): valor historico publico que ya no se acepta en
+# produccion; se conserva solo para rechazarlo de forma explicita.
+JWT_SECRET_HISTORICO = "insecure-dev-secret-cambiar-en-produccion"
+JWT_SECRET_MIN_BYTES = 32
 
 
 class Settings(BaseSettings):
@@ -30,9 +35,10 @@ class Settings(BaseSettings):
     )
 
     # Seguridad y Autenticacion (ADR-0004, ADR-0017, ADR-0018)
-    jwt_secret: str = Field(
-        default="insecure-dev-secret-cambiar-en-produccion", alias="JWT_SECRET"
-    )
+    # S-01: sin valor por defecto (el default historico era publico). El secreto
+    # se define por variable de entorno y el arranque falla en produccion si
+    # falta, esta vacio, es el valor historico o mide menos de 32 bytes.
+    jwt_secret: str = Field(default="", alias="JWT_SECRET")
     jwt_expires_seconds: int = Field(default=3600, alias="JWT_EXPIRES_SECONDS")
     frontend_base_url: str = Field(
         default="https://localhost:5173", alias="FRONTEND_BASE_URL"
@@ -107,6 +113,31 @@ class Settings(BaseSettings):
                     pass
             return [origin.strip() for origin in v_trimmed.split(",") if origin.strip()]
         return v
+
+    @model_validator(mode="after")
+    def validar_jwt_secret_en_produccion(self) -> "Settings":
+        """S-01: arranque fail-closed en produccion para el secreto de firma JWT.
+
+        Solo se valida en produccion: fuera de ella el hallazgo todavia no define
+        comportamiento (caso A7 pendiente de decision humana), asi que aqui no se
+        exige ni se inventa ningun secreto.
+        """
+        if self.app_env.strip().lower() != "production":
+            return self
+        if not self.jwt_secret:
+            raise ValueError(
+                "JWT_SECRET no esta definido: en produccion es obligatorio (S-01)."
+            )
+        if self.jwt_secret == JWT_SECRET_HISTORICO:
+            raise ValueError(
+                "JWT_SECRET usa el valor historico publico: genera uno nuevo de "
+                f"al menos {JWT_SECRET_MIN_BYTES} bytes (S-01)."
+            )
+        if len(self.jwt_secret.encode("utf-8")) < JWT_SECRET_MIN_BYTES:
+            raise ValueError(
+                f"JWT_SECRET debe medir al menos {JWT_SECRET_MIN_BYTES} bytes (S-01)."
+            )
+        return self
 
     @property
     def database_url(self) -> str:
