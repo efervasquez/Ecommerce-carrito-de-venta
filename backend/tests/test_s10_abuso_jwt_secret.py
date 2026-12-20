@@ -98,6 +98,10 @@ def _build_app(monkeypatch, *, app_env: str, jwt_secret: str | None):
     # fuerte para que la excepción (cuando corresponda) sea atribuible a JWT_SECRET
     # y no a la ausencia de GUEST_CART_SECRET.
     monkeypatch.setenv("GUEST_CART_SECRET", STRONG_SECRET)
+    if app_env == PRODUCTION:
+        # S-12: en producción las credenciales internas no pueden usar defaults.
+        monkeypatch.setenv("RABBITMQ_URL", "amqp://prod:prod@rabbitmq:5672/")
+        monkeypatch.setenv("MEILISEARCH_API_KEY", "prod-test-key-0123456789")
     if jwt_secret is None:
         monkeypatch.delenv("JWT_SECRET", raising=False)
     else:

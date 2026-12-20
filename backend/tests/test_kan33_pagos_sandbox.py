@@ -141,6 +141,10 @@ def _build_app(monkeypatch, *, app_env: str = "development", stripe_secret_key: 
     # de KAN-33 describen esos flujos, así que la bandera queda activa aquí. Los
     # escenarios "sin bandera" (fail-closed) los cubre test_s10_abuso_sandbox_pagos.py.
     monkeypatch.setenv("SANDBOX_PAGOS", "true")
+    if app_env == "production":
+        # S-12: en producción las credenciales internas no pueden usar defaults.
+        monkeypatch.setenv("RABBITMQ_URL", "amqp://prod:prod@rabbitmq:5672/")
+        monkeypatch.setenv("MEILISEARCH_API_KEY", "prod-test-key-0123456789")
     _clear_settings_cache()
 
     import src.main as main_mod

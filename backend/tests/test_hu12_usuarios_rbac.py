@@ -2111,6 +2111,9 @@ class TestSeedBootstrapNoDestructivo:
             {
                 "APP_ENV": "production",
                 "ENVIRONMENT": "testing",  # H-09: debe usar APP_ENV, no ENVIRONMENT
+                # S-12: en producción las credenciales internas no pueden usar defaults.
+                "RABBITMQ_URL": "amqp://prod:prod@rabbitmq:5672/",
+                "MEILISEARCH_API_KEY": "prod-test-key-0123456789",
                 "SEED_RBAC_USERS": "true",
                 "SEED_ADMIN_EMAIL": prod_seed_email,
                 "SEED_ADMIN_PASSWORD": "ProdSeed2026!",
