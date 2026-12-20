@@ -168,6 +168,10 @@ def _build_app(
     monkeypatch.setenv("ENVIRONMENT", app_env)
     monkeypatch.setenv("STRIPE_SECRET_KEY", stripe_secret_key)
     monkeypatch.setenv("JWT_SECRET", STRONG_SECRET)
+    if app_env == "production":
+        # S-12: en producción las credenciales internas no pueden usar defaults.
+        monkeypatch.setenv("RABBITMQ_URL", "amqp://prod:prod@rabbitmq:5672/")
+        monkeypatch.setenv("MEILISEARCH_API_KEY", "prod-test-key-0123456789")
     monkeypatch.delenv("STRIPE_WEBHOOK_SECRET", raising=False)  # fuerza el fallback
     if sandbox_pagos is None:
         monkeypatch.delenv("SANDBOX_PAGOS", raising=False)

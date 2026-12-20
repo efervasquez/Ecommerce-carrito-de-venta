@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
+from src.config import get_settings
 from src.modules.health.repository import HealthRepository
 from src.modules.health.schemas import HealthResponse
 from src.modules.health.service import HealthService
@@ -28,5 +29,9 @@ def get_health_service() -> HealthService:
 async def check_health(
     service: HealthService = Depends(get_health_service),
 ) -> JSONResponse:
+    # S-16: en produccion el health es minimo (sin sondeo de MySQL/RabbitMQ) para
+    # no exponer el estado de la infraestructura. En desarrollo se conserva.
+    if get_settings().app_env.strip().lower() == "production":
+        return JSONResponse(status_code=200, content={"status": "ok"})
     status_code, health_data = await service.get_health_status()
     return JSONResponse(status_code=status_code, content=health_data.model_dump())

@@ -65,6 +65,10 @@ def _build_app(monkeypatch, *, app_env: str, guest_cart_secret: str | None):
     monkeypatch.setenv("APP_ENV", app_env)
     monkeypatch.setenv("ENVIRONMENT", app_env)
     monkeypatch.setenv("JWT_SECRET", STRONG_SECRET)
+    if app_env == PRODUCTION:
+        # S-12: en producción las credenciales internas no pueden usar defaults.
+        monkeypatch.setenv("RABBITMQ_URL", "amqp://prod:prod@rabbitmq:5672/")
+        monkeypatch.setenv("MEILISEARCH_API_KEY", "prod-test-key-0123456789")
     if guest_cart_secret is None:
         monkeypatch.delenv("GUEST_CART_SECRET", raising=False)
     else:
