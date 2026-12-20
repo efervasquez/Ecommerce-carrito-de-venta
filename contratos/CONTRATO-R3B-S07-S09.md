@@ -79,10 +79,10 @@ Para S09a, el TESTER necesita consultar el tamaño: el DEV expone un acceso (p. 
 
 | # | Decisión | Por qué hace falta | Estado |
 |---|---|---|---|
-| 1 | **Rate OCR = 3 req/min por usuario con burst 5** | S-07 remediation («3-5/min») sin valor fijo | Propuesta (20/12/2026) |
-| 2 | **Tope diario OCR = 20 jobs/día por usuario** | S-07 remediation («N jobs/día») sin valor fijo | Propuesta (20/12/2026) |
-| 3 | **Cota `_requests` = 10000 claves (LRU/TTL)** | S-09 remediation («tamaño máximo») sin valor fijo | Propuesta (20/12/2026) |
-| 4 | Mensaje de tope diario: «Límite diario de recetas alcanzado. Intente nuevamente mañana.» | S-07 no fija mensaje | Propuesta (20/12/2026) |
+| 1 | **Rate OCR = 3 req/min por usuario con burst 5** | S-07 remediation («3-5/min») sin valor fijo | Aprobada (20/12/2026, orquestador) |
+| 2 | **Tope diario OCR = 20 jobs/día por usuario** | S-07 remediation («N jobs/día») sin valor fijo | Aprobada (20/12/2026, orquestador) |
+| 3 | **Cota `_requests` = 10000 claves (LRU/TTL)** | S-09 remediation («tamaño máximo») sin valor fijo | Aprobada (20/12/2026, orquestador) |
+| 4 | Mensaje de tope diario: «Límite diario de recetas alcanzado. Intente nuevamente mañana.» | S-07 no fija mensaje | Aprobada (20/12/2026, orquestador) |
 
 ## Fuera del contrato (decide el DEV)
 
