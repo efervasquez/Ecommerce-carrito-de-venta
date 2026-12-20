@@ -168,6 +168,31 @@ class Settings(BaseSettings):
             )
         return self
 
+    @model_validator(mode="after")
+    def validar_credenciales_produccion(self) -> "Settings":
+        """S-12: sin credenciales por defecto en produccion (solo APP_ENV=production).
+
+        En desarrollo se conservan los defaults (no-regresion S12e). Distinto de
+        S-01/A7/S-02, que son fail-closed en todos los entornos: aqui la
+        remediation del hallazgo es explicita solo para produccion.
+        """
+        if self.app_env.strip().lower() != "production":
+            return self
+        pendientes = []
+        if not self.mysql_password or self.mysql_password == "ecommerce_pass":
+            pendientes.append("MYSQL_PASSWORD")
+        if not self.rabbitmq_url or "guest:guest" in self.rabbitmq_url:
+            pendientes.append("RABBITMQ_URL")
+        if not self.meilisearch_api_key:
+            pendientes.append("MEILISEARCH_API_KEY")
+        if pendientes:
+            raise ValueError(
+                "Credenciales por defecto en produccion (S-12): "
+                + ", ".join(pendientes)
+                + ". Define valores reales por variable de entorno."
+            )
+        return self
+
     @property
     def database_url(self) -> str:
         return (
