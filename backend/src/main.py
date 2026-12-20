@@ -49,13 +49,17 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 def create_app() -> FastAPI:
     settings = get_settings()
 
+    # S-16: en produccion se deshabilita la documentacion OpenAPI (/docs, /redoc,
+    # /api/v1/openapi.json -> 404). En desarrollo se conserva (no-regresion).
+    es_produccion = settings.app_env.strip().lower() == "production"
+
     app = FastAPI(
         title="Plataforma E-commerce - Botica la Luz API",
         description="API REST asincrona para la plataforma e-commerce de Botica la Luz.",
         version="1.0.0",
-        docs_url="/docs",
-        redoc_url="/redoc",
-        openapi_url="/api/v1/openapi.json",
+        docs_url=None if es_produccion else "/docs",
+        redoc_url=None if es_produccion else "/redoc",
+        openapi_url=None if es_produccion else "/api/v1/openapi.json",
         lifespan=lifespan,
     )
 
