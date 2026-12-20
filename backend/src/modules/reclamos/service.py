@@ -57,6 +57,7 @@ MSG_FALTA_FOTO_COMPROBANTE = (
     "La fotografía o archivo del comprobante de pago es obligatoria."
 )
 MSG_FORMATO = "Formato de archivo no soportado. Debe ser JPG, PNG o PDF."
+MSG_TAMANO = "El archivo excede el tamaño máximo permitido (5 MB)."
 MSG_NO_ENTREGADO = (
     "Solo se pueden registrar reclamos para pedidos con estado Entregado."
 )
@@ -106,6 +107,23 @@ _MIME_POR_EXT = {
     ".pdf": {"application/pdf", "application/x-pdf"},
 }
 _MIME_GENERICOS = {"", "application/octet-stream", "binary/octet-stream"}
+
+# S-14: magic bytes por extension (la extension y el MIME declarado no son
+# fiables). JPEG FF D8 FF · PNG 89 50 4E 47 0D 0A 1A 0A · PDF 25 50 44 46.
+_MAGIC_BYTES = {
+    ".jpg": b"\xff\xd8\xff",
+    ".jpeg": b"\xff\xd8\xff",
+    ".png": b"\x89PNG\r\n\x1a\n",
+    ".pdf": b"%PDF",
+}
+_MAX_MAGIC_BYTES = 8
+MAX_EVIDENCIA_BYTES = 5 * 1024 * 1024
+
+
+def _coincide_magic_bytes(extension: str, cabecera: bytes) -> bool:
+    """Comprueba que la cabecera coincide con el magic bytes de la extension."""
+    firma = _MAGIC_BYTES.get(extension)
+    return firma is not None and cabecera.startswith(firma)
 
 _TERMINOS_ARREPENTIMIENTO = (
     "arrepentimiento",
@@ -169,8 +187,8 @@ class ReclamoService:
         if foto_comprobante is None or not foto_comprobante.filename:
             raise HTTPException(status_code=422, detail=MSG_FALTA_FOTO_COMPROBANTE)
 
-        self._validar_archivo(foto_producto, _EXT_PRODUCTO)
-        self._validar_archivo(foto_comprobante, _EXT_COMPROBANTE)
+        await self._validar_archivo(foto_producto, _EXT_PRODUCTO)
+        await self._validar_archivo(foto_comprobante, _EXT_COMPROBANTE)
 
         if es_arrepentimiento(motivo, descripcion):
             raise HTTPException(status_code=422, detail=MSG_ARREPENTIMIENTO)
@@ -511,22 +529,39 @@ class ReclamoService:
         row.disponible += 1
         row.actualizado_en = utcnow()
 
-    def _validar_archivo(self, archivo: UploadFile, permitidos: set[str]) -> None:
+    async def _validar_archivo(self, archivo: UploadFile, permitidos: set[str]) -> None:
         extension = Path(archivo.filename or "").suffix.lower()
         if extension not in permitidos:
             raise HTTPException(status_code=422, detail=MSG_FORMATO)
         mime = (archivo.content_type or "").lower()
-        if mime in _MIME_GENERICOS:
-            return
-        if mime not in _MIME_POR_EXT.get(extension, set()):
+        if mime not in _MIME_GENERICOS and mime not in _MIME_POR_EXT.get(extension, set()):
+            raise HTTPException(status_code=422, detail=MSG_FORMATO)
+        # S-14: el MIME declarado no es fiable; se validan los magic bytes.
+        cabecera = await archivo.read(_MAX_MAGIC_BYTES)
+        await archivo.seek(0)
+        if not _coincide_magic_bytes(extension, cabecera):
             raise HTTPException(status_code=422, detail=MSG_FORMATO)
 
     async def _guardar_archivo(self, archivo: UploadFile) -> Path:
         extension = Path(archivo.filename or "").suffix.lower()
         UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
         destino = UPLOADS_DIR / f"{uuid.uuid4().hex}{extension}"
-        contenido = await archivo.read()
-        destino.write_bytes(contenido)
+        total = 0
+        try:
+            with destino.open("wb") as out:
+                while True:
+                    chunk = await archivo.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    # S-14: tope por archivo de 5 MB, leyendo por bloques para no
+                    # cargar el archivo completo en memoria.
+                    if total > MAX_EVIDENCIA_BYTES:
+                        raise HTTPException(status_code=413, detail=MSG_TAMANO)
+                    out.write(chunk)
+        except HTTPException:
+            destino.unlink(missing_ok=True)
+            raise
         return destino
 
     @staticmethod
