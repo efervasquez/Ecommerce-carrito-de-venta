@@ -2,6 +2,7 @@ import asyncio
 import functools
 import random
 import threading
+import time
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Optional
@@ -67,19 +68,39 @@ def retry_on_deadlock(method):
 
 # Candados por IP/sesion para serializar la creacion y bloqueo de sesion/carrito.
 # Se indexan por loop para no reutilizar locks entre distintos event loops (p. ej. tests).
-_actor_locks: dict[tuple[int, str], asyncio.Lock] = {}
+# S-09: acotados a _ACTOR_LOCK_MAX_ENTRIES entradas con purga por TTL y eviccion LRU.
+_ACTOR_LOCK_MAX_ENTRIES = 10000
+_ACTOR_LOCK_TTL_SECONDS = 3600
+_actor_locks: dict[tuple[int, str], tuple[asyncio.Lock, float]] = {}
 _actor_locks_guard = threading.Lock()
 
 
 def _get_actor_lock(key: str) -> asyncio.Lock:
     loop_id = id(asyncio.get_running_loop())
     indexed = (loop_id, key)
+    now = time.monotonic()
     with _actor_locks_guard:
-        lock = _actor_locks.get(indexed)
-        if lock is None:
+        entry = _actor_locks.get(indexed)
+        if entry is None:
+            _purge_actor_locks(now)
             lock = asyncio.Lock()
-            _actor_locks[indexed] = lock
+            _actor_locks[indexed] = (lock, now)
+            return lock
+        lock, _last_used = entry
+        _actor_locks[indexed] = (lock, now)
         return lock
+
+
+def _purge_actor_locks(now: float) -> None:
+    """S-09: elimina locks sin uso reciente (TTL) y, si sigue lleno, desaloja LRU."""
+    for indexed in [
+        k for k, (_l, ts) in _actor_locks.items()
+        if now - ts > _ACTOR_LOCK_TTL_SECONDS
+    ]:
+        del _actor_locks[indexed]
+    while len(_actor_locks) >= _ACTOR_LOCK_MAX_ENTRIES:
+        lru = min(_actor_locks, key=lambda k: _actor_locks[k][1])
+        del _actor_locks[lru]
 
 
 def serialize_by_actor(method):
