@@ -44,7 +44,7 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 
 ## Findings
 
-**Estado respecto al pase 1 (11/12/2026):** verificados como **remediados**: S-01 (PR #38, 19/12), S-02 (PR #40, 20/12), S-04 (parcial, PR #38, 19/12), S-05, S-08, S-15, S-17 · **parcial**: S-10 · **siguen abiertos**: S-06, S-07, S-09, S-12, S-13, S-14, S-16 · **decididos (fix pendiente)**: S-03, S-11 · **nuevos en este pase**: N-01.
+**Estado respecto al pase 1 (11/12/2026):** verificados como **remediados**: S-01 (PR #38, 19/12), S-02 (PR #40, 20/12), S-04 (parcial, PR #38, 19/12), S-05, S-08, S-12 (PR #42, 20/12), S-14 (PR #42, 20/12), S-15, S-16 (PR #42, 20/12), S-17, N-01 (PR #42, 20/12) · **parcial**: S-10 · **siguen abiertos**: S-06, S-07, S-09, S-13 · **decididos (fix pendiente)**: S-03, S-11 · **nuevos en este pase**: —.
 
 ### CRITICAL
 
@@ -238,11 +238,11 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 
 ### LOW
 
-#### N-01 — Vulnerabilidad moderada en dependencia de build `node-semver` (nuevo en este pase)
+#### N-01 — Vulnerabilidad moderada en dependencia de build `node-semver` (nuevo en este pase) — *(REMEDIADO en PR #42, 20/12/2026)*
 
 - **ID:** N-01
 - **Title:** ReDoS en `node-semver` (GHSA-rfgr-cjwv-66j6) vía dependencias transitivas de build
-- **Severity:** LOW
+- **Severity:** LOW → **REMEDIADO** (PR #42, 20/12/2026)
 - **Confidence:** HIGH
 - **Category:** Dependencias / supply chain
 - **Affected artifact:** `frontend/package.json` (árbol `node_modules/semver`)
@@ -253,13 +253,14 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 - **Existing mitigation:** No forma parte del código servido; Dependabot activo.
 - **Recommended remediation:** `npm audit fix` en una ventana de mantenimiento (no ejecutado aquí: el pase no modifica el proyecto) o esperar la siguiente actualización de Dependabot.
 - **Suggested verification:** `npm audit` sin hallazgos tras el fix.
-- **Required change type:** `PROCESS / HARNESS CHANGE`
+- **Required change type:** *(cerrado — PR #42, 20/12/2026)*
+- **Fix aplicado (PR #42, 20/12/2026):** `node-semver` ya fue eliminado del árbol de dependencias por Dependabot; sin cambios en `frontend/`. Verificado: `npm audit --audit-level=low` → 0 vulnerabilidades.
 
-#### S-12 — Credenciales por defecto de MySQL, RabbitMQ y Meilisearch embebidas como defaults
+#### S-12 — Credenciales por defecto de MySQL, RabbitMQ y Meilisearch embebidas como defaults — *(REMEDIADO en PR #42, 20/12/2026)*
 
 - **ID:** S-12
 - **Title:** Defaults de credenciales conocidas para servicios internos
-- **Severity:** LOW
+- **Severity:** LOW → **REMEDIADO** (PR #42, 20/12/2026)
 - **Confidence:** HIGH
 - **Category:** Secretos / configuración insegura por defecto
 - **Location:** `backend/src/config.py:22,29,45` (`ecommerce_pass`, `guest:guest@localhost:5672`, API key de Meilisearch vacía)
@@ -269,7 +270,8 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 - **Existing mitigation:** `.env` ignorado; `AGENTS.md` §8 exige loopback; pool acotado.
 - **Recommended remediation:** Sin defaults en producción (fallar al iniciar); valores actuales solo para desarrollo.
 - **Suggested verification:** Arranque en producción sin credenciales → fallo; `netstat`/firewall confirman loopback.
-- **Required change type:** `CODE FIX`
+- **Required change type:** *(cerrado — PR #42, 20/12/2026)*
+- **Fix aplicado (PR #42, 20/12/2026):** `Settings` valida credenciales en `APP_ENV=production` (fail-closed): `MYSQL_PASSWORD` ausente/vacío/`ecommerce_pass`, `RABBITMQ_URL` ausente/vacío/default o `guest:guest`, `MEILISEARCH_API_KEY` vacía → excepción de arranque. Development conserva defaults. Verificado por `backend/tests/test_s10_abuso_s12_credenciales.py`.
 
 #### S-13 — Token de acceso en `localStorage`
 
@@ -287,11 +289,11 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 - **Suggested verification:** Token ilegible desde consola tras la migración; tests de CSRF.
 - **Required change type:** `CODE FIX`
 
-#### S-14 — Evidencias de reclamos bajo la raíz del sitio y sin tope por archivo
+#### S-14 — Evidencias de reclamos bajo la raíz del sitio y sin tope por archivo — *(REMEDIADO en PR #42, 20/12/2026)*
 
 - **ID:** S-14
 - **Title:** Almacenamiento de evidencias con validación solo por extensión/MIME declarado
-- **Severity:** LOW
+- **Severity:** LOW → **REMEDIADO** (PR #42, 20/12/2026)
 - **Confidence:** MEDIUM
 - **Category:** Manejo de archivos / exposición de datos
 - **Location:** `backend/src/modules/reclamos/service.py:53,526-527`, `.gitignore`
@@ -301,7 +303,8 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 - **Existing mitigation:** Descarga autenticada con verificación de pertenencia; nombres UUID; 10 MB globales.
 - **Recommended remediation:** Guardar fuera de la raíz web; validar magic bytes; tope por archivo; añadir `uploads/` a `.gitignore`.
 - **Suggested verification:** Acceso directo a `/uploads/…` → 404/403; archivo inválido → rechazo; 413 al superar tope.
-- **Required change type:** `CODE FIX`
+- **Required change type:** *(cerrado — PR #42, 20/12/2026)*
+- **Fix aplicado (PR #42, 20/12/2026):** validación de magic bytes (JPEG/PNG/PDF) + tope de 5 MB por archivo (`413`) en `reclamos/service.py`; `backend/uploads/` añadido a `.gitignore` (LEAD). Verificado por `backend/tests/test_s10_abuso_s14_archivos.py`. **Fuera de alcance (pendiente despliegue):** mover `UPLOADS_DIR` fuera de la raíz web.
 
 #### S-15 — *(REMEDIADO, KAN-27)* IIS rechazaba `PATCH`
 
@@ -314,11 +317,11 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 
 ### INFO
 
-#### S-16 — Superficie de información expuesta sin autenticación (docs, OpenAPI, health)
+#### S-16 — Superficie de información expuesta sin autenticación (docs, OpenAPI, health) — *(REMEDIADO en PR #42, 20/12/2026)*
 
 - **ID:** S-16
 - **Title:** Documentación OpenAPI y estado de infraestructura públicos
-- **Severity:** INFO
+- **Severity:** INFO → **REMEDIADO** (PR #42, 20/12/2026)
 - **Confidence:** HIGH
 - **Category:** Divulgación de información
 - **Location:** `backend/src/main.py:56-58`, `backend/src/modules/health/router.py`
@@ -328,7 +331,8 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 - **Existing mitigation:** No expone datos de negocio ni versiones.
 - **Recommended remediation:** `docs_url=None` en producción; `/health` público solo `{"status":"ok"}`.
 - **Suggested verification:** En producción `/docs` → 404 y `/health` sin detalle.
-- **Required change type:** `CODE FIX`
+- **Required change type:** *(cerrado — PR #42, 20/12/2026)*
+- **Fix aplicado (PR #42, 20/12/2026):** en `APP_ENV=production`, `docs_url=None`/`redoc_url=None`/`openapi_url=None` (404) y `GET /api/v1/health` devuelve `{"status":"ok"}` sin sondeo. Development conserva docs + health detallado. Verificado por `backend/tests/test_s10_abuso_s16_superficie.py`.
 
 #### S-17 — *(RESUELTO, DA-05)* Claim `scopes` decorativo
 
