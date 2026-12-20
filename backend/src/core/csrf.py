@@ -21,10 +21,15 @@ CSRF_DETAIL = "CSRF token inválido o ausente."
 
 
 class CSRFMiddleware(BaseHTTPMiddleware):
-    """Exige header `X-CSRF-Token` == cookie `csrf_token` en metodos de cambio."""
+    """Exige header `X-CSRF-Token` == cookie `csrf_token` en metodos de cambio
+    autenticados exclusivamente por cookie (C9: Bearer queda exento)."""
 
     async def dispatch(self, request: Request, call_next) -> Response:
-        if request.method in CSRF_METHODS and ACCESS_TOKEN_COOKIE in request.cookies:
+        if (
+            request.method in CSRF_METHODS
+            and ACCESS_TOKEN_COOKIE in request.cookies
+            and not request.headers.get("Authorization")
+        ):
             cookie_token = request.cookies.get(CSRF_COOKIE, "")
             header_token = request.headers.get(CSRF_HEADER, "")
             if not cookie_token or not secrets.compare_digest(cookie_token, header_token):
