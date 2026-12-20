@@ -216,19 +216,25 @@ async def test_c2_cambiar_contrasena_rota_cookies(monkeypatch):
         _insert_active_user(email=email, debe_cambiar_password=True)
         _, body = await _login(client, email)
 
-        bearer = {"Authorization": f"Bearer {body['access_token']}"}
-        resp = await client.post(
-            CAMBIAR, json={"nueva_password": "NuevaPassword123!"}, headers=bearer
+    # Cliente nuevo SIN cookie: solo Bearer (retrocompat, exento de CSRF).
+    # Con el jar del cliente de login, resolve_principal (cookie-primero) lo
+    # trataría como cookie-auth y exigiría X-CSRF-Token.
+    async with _client(app) as bearer_client:
+        resp = await bearer_client.post(
+            CAMBIAR,
+            json={"nueva_password": "NuevaPassword123!"},
+            headers={"Authorization": f"Bearer {body['access_token']}"},
         )
-        assert resp.status_code == 200, resp.text
 
-        cookies = _cookies(resp)
-        assert "access_token" in cookies, "Debe rotar la cookie access_token"
-        assert "csrf_token" in cookies, "Debe rotar la cookie csrf_token"
+    assert resp.status_code == 200, resp.text
 
-        nuevo = resp.json()
-        assert nuevo["access_token"], nuevo
-        assert nuevo["usuario"]["debe_cambiar_password"] is False, nuevo
+    cookies = _cookies(resp)
+    assert "access_token" in cookies, "Debe rotar la cookie access_token"
+    assert "csrf_token" in cookies, "Debe rotar la cookie csrf_token"
+
+    nuevo = resp.json()
+    assert nuevo["access_token"], nuevo
+    assert nuevo["usuario"]["debe_cambiar_password"] is False, nuevo
 
 
 # ---------------------------------------------------------------------------
@@ -273,7 +279,10 @@ async def test_c5_logout_expira_cookies(monkeypatch):
         email, _ = _crear_usuario()
         await _login(client, email)
 
-        resp = await client.post(LOGOUT)
+        # Logout es POST con cookie de sesión -> exige CSRF (regla general C7).
+        csrf = client.cookies.get("csrf_token")
+        assert csrf, "La cookie csrf_token debe ser legible"
+        resp = await client.post(LOGOUT, headers={"X-CSRF-Token": csrf})
         assert resp.status_code == 200, resp.text
         assert "message" in resp.json(), resp.text
 
