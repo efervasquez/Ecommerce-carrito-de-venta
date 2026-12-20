@@ -75,9 +75,9 @@
 
 | # | Decisión | Por qué hace falta | Estado |
 |---|---|---|---|
-| 1 | **El cuerpo de `login`/`cambiar-contrasena` SÍ sigue devolviendo `access_token`** (retrocompat para clientes API); el frontend lo ignora y usa solo la cookie. | «no romper clientes» vs «no exponer token» — elegí retrocompat (menos rompedor). | Propuesta (20/12/2026) |
-| 2 | **Nuevo endpoint `POST /auth/logout`** que expira `access_token` y `csrf_token`. | El frontend ya no puede borrar una cookie HttpOnly por JS. | Propuesta (20/12/2026) |
-| 3 | **CSRF por doble envío (double-submit)**: cookie `csrf_token` (no-HttpOnly) + header `X-CSRF-Token`; `403` al fallar; exento GET/HEAD/OPTIONS y Bearer. | La estrategia CSRF no venía fijada en el encargo. | Propuesta (20/12/2026) |
+| 1 | **El cuerpo de `login`/`cambiar-contrasena` SÍ sigue devolviendo `access_token`** (retrocompat para clientes API); el frontend lo ignora y usa solo la cookie. | «no romper clientes» vs «no exponer token» — elegí retrocompat (menos rompedor). | Aprobada (20/12/2026, orquestador) |
+| 2 | **Nuevo endpoint `POST /auth/logout`** que expira `access_token` y `csrf_token`. | El frontend ya no puede borrar una cookie HttpOnly por JS. | Aprobada (20/12/2026, orquestador) |
+| 3 | **CSRF por doble envío (double-submit)**: cookie `csrf_token` (no-HttpOnly) + header `X-CSRF-Token`; `403` al fallar; exento GET/HEAD/OPTIONS y Bearer. | La estrategia CSRF no venía fijada en el encargo. | Aprobada (20/12/2026, orquestador) |
 
 ## Fuera del contrato (decide el DEV)
 
