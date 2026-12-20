@@ -24,7 +24,7 @@ Auditoría de dependencias:
 
 ## Resumen ejecutivo
 
-El proyecto sigue con una base sólida y **mejoró en las áreas donde el pase 1 pidió cambios**: la revalidación de sesión (S-05) y el seed no destructivo (S-08) quedaron correctamente implementados y testeados, el verbo PATCH ya no queda bloqueado por IIS (S-15), el claim `scopes` se alineó al modelo por rol (S-17) y existe gate de cobertura ≥85% en CI (S-10, parcial). Los 3 hallazgos de mayor impacto del pase 1: **S-01 (secreto JWT por defecto) quedó remediado en PR #38 (19/12/2026)**; siguen abiertos la cookie de carrito guest sin firmar (S-02) y la confianza ciega en `X-Forwarded-For` (S-03).
+El proyecto sigue con una base sólida y **mejoró en las áreas donde el pase 1 pidió cambios**: la revalidación de sesión (S-05) y el seed no destructivo (S-08) quedaron correctamente implementados y testeados, el verbo PATCH ya no queda bloqueado por IIS (S-15), el claim `scopes` se alineó al modelo por rol (S-17) y existe gate de cobertura ≥85% en CI (S-10, parcial). Los 3 hallazgos de mayor impacto del pase 1: **S-01 (secreto JWT por defecto) quedó remediado en PR #38 (19/12/2026)** y **la cookie de carrito guest sin firmar (S-02) en PR #40 (20/12/2026)**; sigue abierta la confianza ciega en `X-Forwarded-For` (S-03).
 
 El cambio funcional más relevante de este periodo es el **endpoint `POST /pagos/{id}/sandbox-confirmar`** (KAN-33): permite confirmar un pago sin pasar por Stripe. Está bloqueado en producción y con clave real configurada (fail-closed), pero amplía el alcance de S-04: en cualquier entorno no productivo mal expuesto, basta una petición autenticada para confirmar un pedido sin pagar, sin necesidad de forjar firmas de webhook. El único hallazgo nuevo de este pase es una vulnerabilidad moderada de dependencias (N-01, tooling de build).
 
@@ -44,7 +44,7 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 
 ## Findings
 
-**Estado respecto al pase 1 (11/12/2026):** verificados como **remediados**: S-01 (PR #38, 19/12), S-04 (parcial, PR #38, 19/12), S-05, S-08, S-15, S-17 · **parcial**: S-10 · **siguen abiertos**: S-02, S-06, S-07, S-09, S-12, S-13, S-14, S-16 · **decididos (fix pendiente)**: S-03, S-11 · **nuevos en este pase**: N-01.
+**Estado respecto al pase 1 (11/12/2026):** verificados como **remediados**: S-01 (PR #38, 19/12), S-02 (PR #40, 20/12), S-04 (parcial, PR #38, 19/12), S-05, S-08, S-15, S-17 · **parcial**: S-10 · **siguen abiertos**: S-06, S-07, S-09, S-12, S-13, S-14, S-16 · **decididos (fix pendiente)**: S-03, S-11 · **nuevos en este pase**: N-01.
 
 ### CRITICAL
 
@@ -72,11 +72,11 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 
 ### HIGH
 
-#### S-02 — IDOR en carrito guest: cookie `guest_session_id` no firmada permite operar el carrito de otro usuario
+#### S-02 — IDOR en carrito guest: cookie `guest_session_id` no firmada permite operar el carrito de otro usuario — *(REMEDIADO en PR #40, 20/12/2026)*
 
 - **ID:** S-02
 - **Title:** IDOR en carrito guest por cookie de sesión no firmada
-- **Severity:** HIGH
+- **Severity:** HIGH → **REMEDIADO** (PR #40, 20/12/2026)
 - **Confidence:** HIGH
 - **Category:** Control de acceso roto / IDOR / sesión insegura
 - **Affected artifact:** Código (`backend/src/modules/carrito/router.py`, `backend/src/modules/carrito/service.py`) contra `adrs/0004-contratos-api.md`
@@ -91,7 +91,8 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 - **Existing mitigation:** `HttpOnly`/`SameSite=Lax`/`Secure` en producción; flujos guest con topes por sesión. Nada impide fijar el valor desde el cliente.
 - **Recommended remediation:** Firmar la cookie (HMAC/`itsdangerous` con secreto dedicado) y validar al leer; rechazar valores con prefijo `user:`; separar el espacio de claves guest (`guest:<uuid>`).
 - **Suggested verification:** Tests: cookie `user:<id>` devuelve carrito vacío propio; cookie manipulada se regenera; PATCH con cookie ajena no afecta al titular.
-- **Required change type:** `CODE FIX`
+- **Required change type:** *(cerrado — PR #40, 20/12/2026)*
+- **Fix aplicado (PR #40, 20/12/2026):** cookie `guest_session_id` firmada por el servidor con `GUEST_CART_SECRET` dedicado (HMAC-SHA256, sin dependencia nueva); al leer se valida la firma y se rechaza el prefijo `user:`; espacio de claves separado `guest:<uuid>` de `user:<id>`. Cookie inválida/manipulada → `200` silencioso + regeneración. `GUEST_CART_SECRET` fail-closed en todos los entornos (≥32 bytes). Verificado por `backend/tests/test_s10_abuso_s02_cookie_guest.py` y `test_s10_abuso_guest_cart_secret.py` (C1–C6 + fail-closed) y suite completa (526 passed / cobertura 99.34%).
 
 #### S-03 — Confianza ciega en `X-Forwarded-For`: rate limiting y topes anti-abuso por IP son evadibles
 
