@@ -1,4 +1,3 @@
-import uuid
 from typing import Optional, Union
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -8,6 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.config import get_settings
 from src.core.database import get_db_session
 from src.core.rbac import resolve_principal
+from src.modules.carrito.guest_session import (
+    firmar_guest_session,
+    nueva_guest_session_id,
+    verificar_guest_session,
+)
 from src.modules.carrito.schemas import (
     CarritoItemInput,
     CarritoResponse,
@@ -55,13 +59,21 @@ async def get_cart_actor(
             is_guest=False,
         )
 
-    session_id = request.cookies.get(GUEST_COOKIE)
-    if not session_id:
-        session_id = str(uuid.uuid4())
-        settings = get_settings()
+    settings = get_settings()
+    cookie_value = request.cookies.get(GUEST_COOKIE)
+    session_id = (
+        verificar_guest_session(cookie_value, settings.guest_cart_secret)
+        if cookie_value
+        else None
+    )
+    if session_id is None:
+        # S-02: sin cookie o cookie invalida (firma, formato o prefijo `user:`) ->
+        # se ignora en silencio y se regenera una sesion guest nueva (200, nunca
+        # 400/403). El carrito de otro usuario no se lee ni se modifica.
+        session_id = nueva_guest_session_id()
         response.set_cookie(
             GUEST_COOKIE,
-            session_id,
+            firmar_guest_session(session_id, settings.guest_cart_secret),
             max_age=settings.cart_reservation_ttl_seconds,
             httponly=True,
             samesite="lax",

@@ -69,9 +69,14 @@ def _import_main_safely():
     if "src.main" in sys.modules:
         return sys.modules["src.main"]
 
-    saved = {key: os.environ.get(key) for key in ("APP_ENV", "JWT_SECRET")}
+    saved = {
+        key: os.environ.get(key) for key in ("APP_ENV", "JWT_SECRET", "GUEST_CART_SECRET")
+    }
     os.environ["APP_ENV"] = "development"
     os.environ["JWT_SECRET"] = STRONG_SECRET
+    # S-02: GUEST_CART_SECRET también es obligatorio en todos los entornos; la
+    # importación segura debe proveerlo o create_app() fallaría por él (y no por JWT).
+    os.environ["GUEST_CART_SECRET"] = STRONG_SECRET
     _clear_settings_cache()
     try:
         import src.main  # noqa: F401
@@ -89,6 +94,10 @@ def _build_app(monkeypatch, *, app_env: str, jwt_secret: str | None):
     """Arranca la app bajo las condiciones dadas (interfaz observable: create_app)."""
     monkeypatch.setenv("APP_ENV", app_env)
     monkeypatch.setenv("ENVIRONMENT", app_env)
+    # S-02: GUEST_CART_SECRET obligatorio en todos los entornos; se fija un valor
+    # fuerte para que la excepción (cuando corresponda) sea atribuible a JWT_SECRET
+    # y no a la ausencia de GUEST_CART_SECRET.
+    monkeypatch.setenv("GUEST_CART_SECRET", STRONG_SECRET)
     if jwt_secret is None:
         monkeypatch.delenv("JWT_SECRET", raising=False)
     else:

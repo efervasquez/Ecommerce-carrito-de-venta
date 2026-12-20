@@ -9,6 +9,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # ningun entorno; se conserva solo para rechazarlo de forma explicita.
 JWT_SECRET_HISTORICO = "insecure-dev-secret-cambiar-en-produccion"
 JWT_SECRET_MIN_BYTES = 32
+# S-02 (SECURITY-REPORT.md): secreto dedicado para firmar la cookie guest.
+GUEST_CART_SECRET_MIN_BYTES = 32
 
 
 class Settings(BaseSettings):
@@ -54,6 +56,9 @@ class Settings(BaseSettings):
     catalog_seed_fallback: bool = Field(default=True, alias="CATALOG_SEED_FALLBACK")
 
     # Carrito y reservas (ADR-0011, ADR-0016)
+    # S-02: secreto dedicado para firmar la cookie guest_session_id. Obligatorio
+    # en todos los entornos (>=32 bytes) y sin default (ver validar_guest_cart_secret).
+    guest_cart_secret: str = Field(default="", alias="GUEST_CART_SECRET")
     cart_reservation_ttl_seconds: int = Field(
         default=86400, alias="CART_RESERVATION_TTL_SECONDS"
     )
@@ -141,6 +146,25 @@ class Settings(BaseSettings):
         if len(self.jwt_secret.encode("utf-8")) < JWT_SECRET_MIN_BYTES:
             raise ValueError(
                 f"JWT_SECRET debe medir al menos {JWT_SECRET_MIN_BYTES} bytes (S-01)."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def validar_guest_cart_secret(self) -> "Settings":
+        """S-02: arranque fail-closed para el secreto de la cookie guest.
+
+        Mismo criterio que S-01/A7: obligatorio en todos los entornos, sin
+        default y con un minimo de GUEST_CART_SECRET_MIN_BYTES bytes.
+        """
+        if not self.guest_cart_secret:
+            raise ValueError(
+                "GUEST_CART_SECRET no esta definido: es obligatorio en todos los "
+                "entornos (S-02)."
+            )
+        if len(self.guest_cart_secret.encode("utf-8")) < GUEST_CART_SECRET_MIN_BYTES:
+            raise ValueError(
+                f"GUEST_CART_SECRET debe medir al menos "
+                f"{GUEST_CART_SECRET_MIN_BYTES} bytes (S-02)."
             )
         return self
 

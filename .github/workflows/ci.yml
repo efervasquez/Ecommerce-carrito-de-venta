@@ -69,6 +69,8 @@ jobs:
           # S-01: Settings exige JWT_SECRET en todos los entornos (>=32 bytes).
           # Secreto de PRUEBAS de CI; nunca usar en produccion.
           JWT_SECRET: s10-ci-jwt-secret-0123456789abcdef-pruebas
+          # S-02: Settings exige GUEST_CART_SECRET en todos los entornos (>=32 bytes).
+          GUEST_CART_SECRET: s10-ci-guest-secret-0123456789abcdef-pruebas
         run: |
           alembic upgrade head
           python -c "import pathlib, pymysql; c=pymysql.connect(host='127.0.0.1',port=3306,user='test_user',password='test_password',database='test_botica',autocommit=True); c.cursor().execute(pathlib.Path('../infra/seed-zonas.sql').read_text(encoding='utf-8')); c.close()"
@@ -83,6 +85,8 @@ jobs:
           # S-01: sin default en Settings; la suite firma/verifica con este
           # secreto de PRUEBAS de CI (>=32 bytes). Nunca usar en produccion.
           JWT_SECRET: s10-ci-jwt-secret-0123456789abcdef-pruebas
+          # S-02: secreto de PRUEBAS de CI para la cookie guest (>=32 bytes).
+          GUEST_CART_SECRET: s10-ci-guest-secret-0123456789abcdef-pruebas
         run: pytest -q --color=no --cov=src.core.rbac --cov=src.core.rate_limit --cov=src.modules.usuarios --cov=src.modules.auth --cov=src.modules.pagos --cov-report=term-missing --cov-fail-under=85
 
   frontend:
