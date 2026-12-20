@@ -103,8 +103,8 @@ N-01 no tiene prueba de backend: se verifica por comando (el LEAD lo re-ejecuta 
 
 | # | Decisión | Por qué hace falta | Estado |
 |---|---|---|---|
-| 1 | **Tope por archivo de evidencia = 5 MB** y status `413` con mensaje «El archivo excede el tamaño máximo permitido (5 MB).» | S-14 pide «tope por archivo» sin fijar valor; el global de IIS es 10 MB. | **Propuesta (20/12/2026)** |
-| 2 | **S-12 fail-closed solo en producción** (no en dev), fiel a «sin defaults en producción; valores actuales solo para desarrollo». | Distinto de S-01/A7/S-02 (fail-closed en todos los entornos): aquí la remediation es explícita en producción. | **Propuesta (20/12/2026)** |
+| 1 | **Tope por archivo de evidencia = 5 MB** y status `413` con mensaje «El archivo excede el tamaño máximo permitido (5 MB).» | S-14 pide «tope por archivo» sin fijar valor; el global de IIS es 10 MB. | **Aprobada (20/12/2026, orquestador)** |
+| 2 | **S-12 fail-closed solo en producción** (no en dev), fiel a «sin defaults en producción; valores actuales solo para desarrollo». | Distinto de S-01/A7/S-02 (fail-closed en todos los entornos): aquí la remediation es explícita en producción. | **Aprobada (20/12/2026, orquestador)** |
 
 ## Fuera del contrato (decide el DEV)
 
