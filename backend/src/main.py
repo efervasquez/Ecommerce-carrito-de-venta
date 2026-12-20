@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from src.config import get_settings
 from src.core.broker import close_broker_connection
 from src.core.database import _engine
+from src.core.csrf import CSRFMiddleware
 from src.core.logging import CorrelationIdMiddleware, setup_logging
 from src.core.rate_limit import (
     AuthRateLimitMiddleware,
@@ -70,6 +71,10 @@ def create_app() -> FastAPI:
     app.add_middleware(AuthRateLimitMiddleware)
     app.add_middleware(CatalogRateLimitMiddleware)
     app.add_middleware(CartRateLimitMiddleware)
+
+    # CSRF por doble envio (S-13): exige X-CSRF-Token en POST/PATCH/DELETE
+    # autenticados por cookie.
+    app.add_middleware(CSRFMiddleware)
 
     # Seed idempotente de usuarios admin/motorizado en entornos de prueba. Se ejecuta
     # en el primer request porque ASGITransport no dispara el lifespan de FastAPI.

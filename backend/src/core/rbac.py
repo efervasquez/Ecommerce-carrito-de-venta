@@ -4,10 +4,11 @@ from dataclasses import dataclass
 from typing import Callable, Optional
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.csrf import ACCESS_TOKEN_COOKIE
 from src.core.database import get_db_session
 
 _bearer = HTTPBearer(auto_error=False)
@@ -47,7 +48,20 @@ class Principal:
     token_version: int = 1
 
 
+def _extract_token(
+    request: Request, credentials: Optional[HTTPAuthorizationCredentials]
+) -> Optional[str]:
+    """Devuelve el token de la cookie `access_token` o, en su defecto, del Bearer (S-13)."""
+    cookie_token = request.cookies.get(ACCESS_TOKEN_COOKIE)
+    if cookie_token:
+        return cookie_token
+    if credentials is not None and credentials.credentials:
+        return credentials.credentials
+    return None
+
+
 async def resolve_principal(
+    request: Request,
     credentials: Optional[HTTPAuthorizationCredentials],
     session: AsyncSession,
     *,
@@ -55,10 +69,13 @@ async def resolve_principal(
 ) -> Principal:
     """Valida JWT y revalida contra MySQL (estado activo, token_version y rol vigente).
 
-    Reutiliza la misma AsyncSession inyectada por Depends(get_db_session) consultando
-    por PK (Usuario.id) para no abrir una segunda conexion simultanea del pool (H-07).
+    S-13: acepta el token desde la cookie `access_token` o desde el header
+    `Authorization: Bearer` (la cookie tiene prioridad). Reutiliza la misma
+    AsyncSession inyectada por Depends(get_db_session) consultando por PK
+    (Usuario.id) para no abrir una segunda conexion simultanea del pool (H-07).
     """
-    if credentials is None or not credentials.credentials:
+    token = _extract_token(request, credentials)
+    if not token:
         raise HTTPException(status_code=401, detail=UNAUTHENTICATED)
 
     # Importaciones diferidas para evitar ciclo core.rbac <-> modules.auth.__init__
@@ -67,7 +84,7 @@ async def resolve_principal(
     from src.modules.auth.security import decode_access_token
 
     try:
-        payload = decode_access_token(credentials.credentials)
+        payload = decode_access_token(token)
     except jwt.ExpiredSignatureError as exc:
         raise HTTPException(status_code=401, detail=TOKEN_EXPIRED) from exc
     except jwt.InvalidTokenError as exc:
@@ -112,10 +129,12 @@ def require_authenticated(
     """Dependencia FastAPI que exige sesion vigente revalidada contra MySQL (S-05)."""
 
     async def dependency(
+        request: Request,
         credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
         session: AsyncSession = Depends(get_db_session),
     ) -> Principal:
         return await resolve_principal(
+            request,
             credentials,
             session,
             allow_password_change_pending=allow_password_change_pending,
@@ -134,10 +153,12 @@ def require_roles(
     allowed = set(roles)
 
     async def dependency(
+        request: Request,
         credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
         session: AsyncSession = Depends(get_db_session),
     ) -> Principal:
         principal = await resolve_principal(
+            request,
             credentials,
             session,
             allow_password_change_pending=allow_password_change_pending,

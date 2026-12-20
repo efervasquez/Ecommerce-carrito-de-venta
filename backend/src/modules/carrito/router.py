@@ -39,6 +39,7 @@ async def get_cart_actor(
     user_id: Optional[int] = None
     if credentials is not None:
         principal = await resolve_principal(
+            request,
             credentials,
             session,
             allow_password_change_pending=False,
