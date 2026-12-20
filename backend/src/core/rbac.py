@@ -8,7 +8,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.csrf import ACCESS_TOKEN_COOKIE
+from src.core.csrf import ACCESS_TOKEN_COOKIE, CSRF_METHODS, enforce_csrf
 from src.core.database import get_db_session
 
 _bearer = HTTPBearer(auto_error=False)
@@ -77,6 +77,12 @@ async def resolve_principal(
     token = _extract_token(request, credentials)
     if not token:
         raise HTTPException(status_code=401, detail=UNAUTHENTICATED)
+
+    # S-13: CSRF por doble envio SOLO cuando la auth viene de cookie y el metodo
+    # es de cambio (POST/PATCH/DELETE). Bearer, GET/HEAD/OPTIONS y los endpoints
+    # publicos que no resuelven principal quedan exentos.
+    if request.cookies.get(ACCESS_TOKEN_COOKIE) and request.method in CSRF_METHODS:
+        enforce_csrf(request)
 
     # Importaciones diferidas para evitar ciclo core.rbac <-> modules.auth.__init__
     # al ejecutar CLIs standalone como `python -m src.modules.despacho.seed`.
