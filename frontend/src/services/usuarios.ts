@@ -1,5 +1,6 @@
 import { ApiError, MensajeResponse } from './auth';
 import { useAuthStore } from '../store/useAuthStore';
+import { csrfHeaders } from './http';
 
 export type RolCodigo =
   | 'admin'
@@ -97,17 +98,13 @@ export interface ActualizarUsuarioInput {
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
-function getAuthToken(): string | null {
-  return useAuthStore.getState().accessToken || localStorage.getItem('access_token');
-}
-
 async function requestAdmin<T>(path: string, init?: RequestInit): Promise<T> {
-  const token = getAuthToken();
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...csrfHeaders(init?.method),
       ...(init?.headers ?? {}),
     },
   });

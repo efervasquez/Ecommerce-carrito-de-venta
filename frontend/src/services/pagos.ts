@@ -72,11 +72,12 @@ export class PagosApiError extends Error {
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
-function headers(): HeadersInit {
-  const token = localStorage.getItem('access_token');
+import { csrfHeaders } from './http';
+
+function headers(method?: string): HeadersInit {
   return {
     'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...csrfHeaders(method),
   };
 }
 
@@ -84,7 +85,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     credentials: 'include',
     ...init,
-    headers: { ...headers(), ...(init?.headers ?? {}) },
+    headers: { ...headers(init?.method), ...(init?.headers ?? {}) },
   });
 
   let body: unknown = null;

@@ -66,18 +66,20 @@ export const METODOS_ENTREGA = ['delivery', 'retiro'] as const;
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
-function authHeaders(): HeadersInit {
-  const token = localStorage.getItem('access_token');
+import { csrfHeaders } from '../services/http';
+
+function authHeaders(method?: string): HeadersInit {
   return {
     'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...csrfHeaders(method),
   };
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: { ...authHeaders(), ...(init?.headers ?? {}) },
+    credentials: 'include',
+    headers: { ...authHeaders(init?.method), ...(init?.headers ?? {}) },
   });
   const texto = await response.text();
   let body: unknown = null;

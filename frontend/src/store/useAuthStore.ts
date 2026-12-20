@@ -5,7 +5,7 @@ interface AuthState {
   accessToken: string | null;
   usuario: UsuarioPublico | null;
   isHydrating: boolean;
-  setSession: (accessToken: string, usuario: UsuarioPublico) => void;
+  setSession: (accessToken: string | null, usuario: UsuarioPublico | null) => void;
   clearSession: () => void;
   hydrateSession: () => Promise<void>;
 }
@@ -16,17 +16,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   accessToken: null,
   usuario: null,
   isHydrating: false,
+  // S-13: la sesion vive en la cookie HttpOnly; aqui solo se refleja en memoria
+  // (sin tocar localStorage).
   setSession: (accessToken, usuario) => {
-    localStorage.setItem('access_token', accessToken);
     set({ accessToken, usuario, isHydrating: false });
   },
   clearSession: () => {
-    localStorage.removeItem('access_token');
     set({ accessToken: null, usuario: null, isHydrating: false });
   },
   hydrateSession: async () => {
-    const token = localStorage.getItem('access_token');
-    if (!token || get().usuario !== null) {
+    if (get().usuario !== null) {
       set({ isHydrating: false });
       return;
     }
@@ -38,8 +37,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isHydrating: true });
     inflightHydration = (async () => {
       try {
-        const perfil = await obtenerPerfil(token);
-        get().setSession(token, {
+        const perfil = await obtenerPerfil();
+        get().setSession(null, {
           id: perfil.id,
           email: perfil.email,
           rol: perfil.rol,

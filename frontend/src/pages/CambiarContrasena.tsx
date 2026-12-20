@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { AlertBanner, Button, Card, Input } from '../components/ui';
 import { PageMain } from '../layouts/ShellContext';
-import { ApiError, cambiarContrasenaObligatoria } from '../services/auth';
+import { ApiError, cambiarContrasenaObligatoria, logout } from '../services/auth';
 import { useAuthStore } from '../store/useAuthStore';
 import { getDefaultRouteForRole } from './Login';
 import styles from './CambiarContrasena.module.css';
@@ -29,7 +29,6 @@ const cambiarContrasenaSchema = z
 
 export const CambiarContrasena: React.FC = () => {
   const navigate = useNavigate();
-  const accessToken = useAuthStore((state) => state.accessToken);
   const setSession = useAuthStore((state) => state.setSession);
   const clearSession = useAuthStore((state) => state.clearSession);
 
@@ -41,6 +40,7 @@ export const CambiarContrasena: React.FC = () => {
   const [enviando, setEnviando] = useState(false);
 
   const handleLogout = () => {
+    void logout().catch(() => {});
     clearSession();
     navigate('/login', { replace: true });
   };
@@ -60,16 +60,9 @@ export const CambiarContrasena: React.FC = () => {
       return;
     }
 
-    const token = accessToken || localStorage.getItem('access_token');
-    if (!token) {
-      clearSession();
-      navigate('/login', { replace: true });
-      return;
-    }
-
     setEnviando(true);
     try {
-      const response = await cambiarContrasenaObligatoria(token, parsed.data.password);
+      const response = await cambiarContrasenaObligatoria(parsed.data.password);
       setSession(response.access_token, response.usuario);
       setStatusMessage('Contraseña actualizada correctamente.');
       navigate(getDefaultRouteForRole(response.usuario.rol), { replace: true });

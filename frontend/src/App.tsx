@@ -62,7 +62,7 @@ const withSuspense = (node: React.ReactNode): React.ReactElement => (
 );
 
 function needsInitialHydration(): boolean {
-  return Boolean(localStorage.getItem('access_token')) && useAuthStore.getState().usuario === null;
+  return useAuthStore.getState().usuario === null;
 }
 
 const PasswordChangeGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {

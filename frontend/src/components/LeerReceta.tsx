@@ -37,7 +37,7 @@ function formatFileSize(bytes: number): string {
 export const LeerReceta: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const token = useAuthStore((state) => state.accessToken);
+  const usuario = useAuthStore((state) => state.usuario);
   const inputRef = useRef<HTMLInputElement>(null);
   const [jobId, setJobId] = useState<number | null>(null);
   const [procesando, setProcesando] = useState(false);
@@ -195,7 +195,7 @@ export const LeerReceta: React.FC = () => {
         </p>
       </div>
 
-      {!token && (
+      {!usuario && (
         <AlertBanner variant="info" role="status">
           <div className={styles.loginNotice}>
             <span>{MSG_LOGIN}</span>

@@ -72,15 +72,12 @@ const ESTADO_META: Record<
 };
 
 function authHeaders(): HeadersInit {
-  const token = localStorage.getItem('access_token');
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
+  return { 'Content-Type': 'application/json' };
 }
 
 async function request<T>(path: string): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
+    credentials: 'include',
     headers: authHeaders(),
   });
   const texto = await response.text();
