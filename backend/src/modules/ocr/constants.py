@@ -15,6 +15,10 @@ LOW_CONFIDENCE_MESSAGE = (
 ERROR_MESSAGE = "No se pudo procesar la receta. Intenta nuevamente"
 LOGIN_MESSAGE = "Inicia sesión para leer tu receta médica."
 
+# S-07: cuota de carga de OCR (nombres exactos del contrato R3B).
+LIMITE_DIARIO_MESSAGE = "Límite diario de recetas alcanzado. Intente nuevamente mañana."
+OCR_MAX_JOBS_POR_DIA = 20
+
 MAX_FILE_BYTES = 10 * 1024 * 1024
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "pdf"}
 CONFIDENCE_THRESHOLD = 65.0

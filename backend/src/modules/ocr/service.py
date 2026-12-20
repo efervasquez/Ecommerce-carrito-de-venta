@@ -3,11 +3,11 @@
 import json
 import logging
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Optional
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import get_settings
@@ -20,7 +20,9 @@ from src.modules.carrito.service import CartActor, CartService
 from src.modules.catalogo.repository import CatalogReadRepository, ProductNotFoundError
 from src.modules.ocr.constants import (
     ERROR_MESSAGE,
+    LIMITE_DIARIO_MESSAGE,
     LOW_CONFIDENCE_MESSAGE,
+    OCR_MAX_JOBS_POR_DIA,
     QUEUE_NAME,
     SIN_STOCK_TEMPLATE,
 )
@@ -83,6 +85,21 @@ class OCRService:
         nombre_archivo: str,
         contenido: bytes,
     ) -> JobCreadoResponse:
+        # S-07: tope diario de OCR_MAX_JOBS_POR_DIA jobs por usuario (dia
+        # calendario UTC). El contador vive en la BD (tabla recetas), asi sobrevive
+        # reinicios y es consistente entre workers.
+        inicio_dia = datetime.combine(utcnow().date(), datetime.min.time())
+        jobs_hoy = await session.scalar(
+            select(func.count())
+            .select_from(Receta)
+            .where(
+                Receta.usuario_id == usuario_id,
+                Receta.creado_en >= inicio_dia,
+            )
+        )
+        if (jobs_hoy or 0) >= OCR_MAX_JOBS_POR_DIA:
+            raise HTTPException(status_code=429, detail=LIMITE_DIARIO_MESSAGE)
+
         job = Receta(
             usuario_id=usuario_id,
             estado="procesando",

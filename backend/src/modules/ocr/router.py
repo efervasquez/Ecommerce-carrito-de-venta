@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.database import get_db_session
+from src.core.rate_limit import RATE_LIMIT_DETAIL, ocr_rate_limiter
 from src.modules.ocr.constants import (
     FORMATO_MESSAGE,
     MAX_FILE_BYTES,
@@ -54,6 +55,9 @@ async def subir_receta(
     session: AsyncSession = Depends(get_db_session),
     service: OCRService = Depends(get_ocr_service),
 ) -> JobCreadoResponse:
+    # S-07: rate limit por usuario (3 req/min con rafaga de 5).
+    if not ocr_rate_limiter.allow(f"user:{usuario_id}"):
+        raise HTTPException(status_code=429, detail=RATE_LIMIT_DETAIL)
     content_type = request.headers.get("content-type", "")
     if "multipart/form-data" not in content_type or "boundary=" not in content_type:
         raise HTTPException(status_code=422, detail=FORMATO_MESSAGE)
