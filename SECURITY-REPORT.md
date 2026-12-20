@@ -44,7 +44,7 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 
 ## Findings
 
-**Estado respecto al pase 1 (11/12/2026):** verificados como **remediados**: S-01 (PR #38, 19/12), S-02 (PR #40, 20/12), S-04 (parcial, PR #38, 19/12), S-05, S-08, S-12 (PR #42, 20/12), S-14 (PR #42, 20/12), S-15, S-16 (PR #42, 20/12), S-17, N-01 (PR #42, 20/12) · **parcial**: S-10 · **siguen abiertos**: S-06, S-07, S-09, S-13 · **decididos (fix pendiente)**: S-03, S-11 · **nuevos en este pase**: —.
+**Estado respecto al pase 1 (11/12/2026):** verificados como **remediados**: S-01 (PR #38, 19/12), S-02 (PR #40, 20/12), S-04 (parcial, PR #38, 19/12), S-05, S-07 (PR #44, 20/12), S-08, S-09 (PR #44, 20/12), S-12 (PR #42, 20/12), S-14 (PR #42, 20/12), S-15, S-16 (PR #42, 20/12), S-17, N-01 (PR #42, 20/12) · **parcial**: S-10 · **siguen abiertos**: S-06, S-13 · **decididos (fix pendiente)**: S-03, S-11 · **nuevos en este pase**: —.
 
 ### CRITICAL
 
@@ -158,11 +158,11 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 - **Suggested verification:** Prueba de límite por IP (403/429 de IIS), prueba de patrón `UNION SELECT` (403) y revisión de `applicationHost.config`.
 - **Required change type:** `CODE FIX`
 
-#### S-07 — Endpoints de carga (OCR y reclamos) sin cuota ni rate limit
+#### S-07 — Endpoints de carga (OCR y reclamos) sin cuota ni rate limit — *(REMEDIADO en PR #44, 20/12/2026)*
 
 - **ID:** S-07
 - **Title:** Cargas autenticadas sin throttling permiten DoS de recursos
-- **Severity:** MEDIUM
+- **Severity:** MEDIUM → **REMEDIADO** (PR #44, 20/12/2026)
 - **Confidence:** HIGH
 - **Category:** Agotamiento de recursos / DoS
 - **Affected artifact:** Código (`backend/src/main.py`, `modules/ocr/*`, `modules/reclamos/service.py`)
@@ -174,7 +174,8 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 - **Existing mitigation:** 10 MB globales de IIS, validación extensión/MIME, autenticación, concurrencia 2 en el worker.
 - **Recommended remediation:** Rate limit por usuario/IP en `/ocr/recetas` (3–5/min, N jobs/día), tope por archivo en reclamos, cola con rechazo 429/503.
 - **Suggested verification:** Tests de 429 por cuota OCR y 413 por archivo grande; prueba de carga.
-- **Required change type:** `CODE FIX`
+- **Required change type:** *(cerrado — PR #44, 20/12/2026)*
+- **Fix aplicado (PR #44, 20/12/2026):** `POST /api/v1/ocr/recetas` con rate limit **3 req/min por usuario (burst 5)** y **tope diario de 20 jobs** (contador en BD) → `429`. El tope por archivo de evidencias de reclamos ya se cubrió en S-14 (PR #42). Verificado por `backend/tests/test_s10_abuso_s07_ocr_cuota.py`.
 
 #### S-08 — *(REMEDIADO en HU-12)* Seed RBAC no destructivo
 
@@ -185,11 +186,11 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 - **Description:** El seed ahora es bootstrap: solo crea cuentas si no existe ningún `admin` activo, nunca sobrescribe rol/estado/contraseña (`seed.py:81`) y emite auditoría `seed_bootstrap_usuario` (`:121-131`). `ensure_seed_users_once` evita re-ejecución.
 - **Required change type:** *(cerrado — sin acción)*
 
-#### S-09 — Estructuras en memoria sin cota: limitador por IP y locks por actor
+#### S-09 — Estructuras en memoria sin cota: limitador por IP y locks por actor — *(REMEDIADO en PR #44, 20/12/2026)*
 
 - **ID:** S-09
 - **Title:** `RateLimiter._requests` y `_actor_locks` crecen sin límite
-- **Severity:** MEDIUM
+- **Severity:** MEDIUM → **REMEDIADO** (PR #44, 20/12/2026)
 - **Confidence:** HIGH
 - **Category:** Agotamiento de recursos / memory leak
 - **Affected artifact:** `backend/src/core/rate_limit.py`, `backend/src/modules/carrito/service.py`
@@ -201,7 +202,8 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 - **Existing mitigation:** Ventana fija, `threading.Lock`, TTL de actores, purga de carritos.
 - **Recommended remediation:** Estructura con expiración y cota (LRU/TTL con tamaño máximo o purga periódica); acotar `_actor_locks`.
 - **Suggested verification:** Test de cota: tras N claves el tamaño no supera el máximo y las vencidas se eliminan; prueba de carga con RSS estable.
-- **Required change type:** `CODE FIX`
+- **Required change type:** *(cerrado — PR #44, 20/12/2026)*
+- **Fix aplicado (PR #44, 20/12/2026):** `RateLimiter`/`TokenBucketLimiter` con `max_entries=10000` (evicción: purga de vencidas + LRU) y `_actor_locks` acotado a 10000 con TTL 3600s + LRU. Verificado por `backend/tests/test_s10_abuso_s09_memoria.py` + inspección del diff (`_actor_locks`).
 
 #### S-10 — Gate de cobertura y pruebas de abuso *(parcialmente resuelto)*
 
