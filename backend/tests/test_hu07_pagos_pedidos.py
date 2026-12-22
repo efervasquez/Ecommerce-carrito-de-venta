@@ -178,7 +178,14 @@ def stripe_signature(payload: bytes, secret: str = WEBHOOK_SECRET) -> dict[str, 
     return {"Stripe-Signature": f"t={timestamp},v1={digest}"}
 
 
-def intent_event(event_type: str, payment_intent_id: str) -> dict:
+def centavos(monto: float) -> int:
+    """amount de Stripe en centavos == round(monto × 100) (S-04 R3D fail-closed)."""
+    return int(round(float(monto) * 100))
+
+
+def intent_event(event_type: str, payment_intent_id: str, monto: float) -> dict:
+    # S-04 (R3D): el webhook compara amount/currency contra el pago; el evento debe
+    # llevar el monto real del checkout para que la confirmación sea legítima.
     return {
         "id": f"evt_{uuid.uuid4().hex}",
         "object": "event",
@@ -187,7 +194,7 @@ def intent_event(event_type: str, payment_intent_id: str) -> dict:
             "object": {
                 "id": payment_intent_id,
                 "object": "payment_intent",
-                "amount": 2400,
+                "amount": centavos(monto),
                 "currency": "pen",
                 "metadata": {},
                 "status": (
@@ -385,7 +392,7 @@ class TestWebhookExito:
         before = stock_row(product["id"])
         initial_available = before[0] if before else product["stock_disponible"]
 
-        response = await post_webhook(api_client, intent_event("payment_intent.succeeded", pi))
+        response = await post_webhook(api_client, intent_event("payment_intent.succeeded", pi, checkout["monto"]))
         assert response.status_code == 200, response.text
 
         status = await api_client.get(f"{PAGOS}/{pi}", headers=headers)
@@ -421,7 +428,7 @@ class TestWebhookExito:
     async def test_succeeded_duplicado_no_crea_segundo_pedido(self, api_client):
         headers, checkout = await auth_checkout(api_client)
         pi = checkout["payment_intent_id"]
-        event = intent_event("payment_intent.succeeded", pi)
+        event = intent_event("payment_intent.succeeded", pi, checkout["monto"])
         first = await post_webhook(api_client, event)
         assert first.status_code == 200, first.text
         first_order = (await api_client.get(f"{PAGOS}/{pi}", headers=headers)).json()["pedido"]
@@ -434,13 +441,13 @@ class TestWebhookExito:
 
     async def test_firma_invalida_retorna_400(self, api_client):
         _, checkout = await auth_checkout(api_client)
-        event = intent_event("payment_intent.succeeded", checkout["payment_intent_id"])
+        event = intent_event("payment_intent.succeeded", checkout["payment_intent_id"], checkout["monto"])
         response = await post_webhook(api_client, event, valid=False)
         assert response.status_code == 400, response.text
 
     async def test_firma_ausente_retorna_400(self, api_client):
         _, checkout = await auth_checkout(api_client)
-        event = intent_event("payment_intent.succeeded", checkout["payment_intent_id"])
+        event = intent_event("payment_intent.succeeded", checkout["payment_intent_id"], checkout["monto"])
         response = await post_webhook(api_client, event, include_header=False)
         assert response.status_code == 400, response.text
 
@@ -450,7 +457,7 @@ class TestWebhookRechazo:
         headers, checkout = await auth_checkout(api_client)
         pi = checkout["payment_intent_id"]
         product = await get_any_product(api_client)
-        response = await post_webhook(api_client, intent_event("payment_intent.payment_failed", pi))
+        response = await post_webhook(api_client, intent_event("payment_intent.payment_failed", pi, checkout["monto"]))
         assert response.status_code == 200, response.text
 
         status = await api_client.get(f"{PAGOS}/{pi}", headers=headers)
@@ -483,7 +490,7 @@ class TestEstadoPago:
     async def test_pago_rechazado_tras_webhook(self, api_client):
         headers, checkout = await auth_checkout(api_client)
         pi = checkout["payment_intent_id"]
-        await post_webhook(api_client, intent_event("payment_intent.payment_failed", pi))
+        await post_webhook(api_client, intent_event("payment_intent.payment_failed", pi, checkout["monto"]))
         response = await api_client.get(f"{PAGOS}/{pi}", headers=headers)
         assert response.status_code == 200, response.text
         assert response.json()["estado"] == "rechazado"
@@ -491,7 +498,7 @@ class TestEstadoPago:
     async def test_pago_ajeno_retorna_404(self, api_client):
         owner_headers, checkout = await auth_checkout(api_client)
         pi = checkout["payment_intent_id"]
-        await post_webhook(api_client, intent_event("payment_intent.succeeded", pi))
+        await post_webhook(api_client, intent_event("payment_intent.succeeded", pi, checkout["monto"]))
         other_headers = await create_authenticated_headers(api_client)
         response = await api_client.get(f"{PAGOS}/{pi}", headers=other_headers)
         assert_domain_404(response)
@@ -501,7 +508,7 @@ class TestPedido:
     async def test_pedido_propio_y_ajeno(self, api_client):
         owner_headers, checkout = await auth_checkout(api_client)
         pi = checkout["payment_intent_id"]
-        await post_webhook(api_client, intent_event("payment_intent.succeeded", pi))
+        await post_webhook(api_client, intent_event("payment_intent.succeeded", pi, checkout["monto"]))
         status = await api_client.get(f"{PAGOS}/{pi}", headers=owner_headers)
         numero = status.json()["pedido"]["numero"]
 

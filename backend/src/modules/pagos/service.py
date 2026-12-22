@@ -212,6 +212,41 @@ class PagoService:
             reserva_expira_en=cart.reserva_expira_en,
         )
 
+    async def validar_evento_webhook(
+        self, session: AsyncSession, event: dict
+    ) -> bool:
+        """S-04: valida amount/currency del evento real contra el Pago en BD.
+
+        Aplica solo a `payment_intent.succeeded` recibido por el handler HTTP del
+        webhook: exige amount (centavos) y currency y que coincidan con el Pago
+        (amount == int(round(monto * 100)); currency case-insensitive). Los
+        eventos sinteticos de sandbox-confirmar no pasan por esta validacion.
+        """
+        if event.get("type") != "payment_intent.succeeded":
+            return True
+        objeto = (event.get("data") or {}).get("object") or {}
+        payment_intent_id = objeto.get("id")
+        if not payment_intent_id:
+            return False
+        if "amount" not in objeto or "currency" not in objeto:
+            return False
+        pago = await session.scalar(
+            select(Pago).where(Pago.payment_intent_id == str(payment_intent_id))
+        )
+        if pago is None:
+            return False
+        amount = objeto.get("amount")
+        currency = objeto.get("currency")
+        if isinstance(amount, bool) or not isinstance(amount, int):
+            return False
+        if amount != int(round(float(pago.monto) * 100)):
+            return False
+        if not isinstance(currency, str):
+            return False
+        if currency.lower() != str(pago.moneda).lower():
+            return False
+        return True
+
     async def procesar_webhook(
         self, session: AsyncSession, event: dict
     ) -> bool:

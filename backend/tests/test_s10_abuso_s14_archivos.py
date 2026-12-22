@@ -210,12 +210,18 @@ def _stripe_signature(payload: bytes) -> dict[str, str]:
     return {"Stripe-Signature": f"t={timestamp},v1={digest}"}
 
 
-def _intent_event(payment_intent_id: str) -> dict:
+def _centavos(monto: float) -> int:
+    """amount de Stripe en centavos == round(monto × 100) (S-04 R3D fail-closed)."""
+    return int(round(float(monto) * 100))
+
+
+def _intent_event(payment_intent_id: str, monto: float) -> dict:
+    # S-04 (R3D): amount/currency deben coincidir con el pago para confirmarlo.
     return {
         "id": f"evt_{uuid.uuid4().hex}",
         "object": "event",
         "type": "payment_intent.succeeded",
-        "data": {"object": {"id": payment_intent_id, "object": "payment_intent", "amount": 2400, "currency": "pen", "status": "succeeded"}},
+        "data": {"object": {"id": payment_intent_id, "object": "payment_intent", "amount": _centavos(monto), "currency": "pen", "status": "succeeded"}},
     }
 
 
@@ -239,7 +245,7 @@ async def _crear_pedido_entregado(client, headers) -> tuple[str, int]:
     assert checkout.status_code == 200, checkout.text
     pi = checkout.json()["payment_intent_id"]
 
-    payload = json.dumps(_intent_event(pi)).encode()
+    payload = json.dumps(_intent_event(pi, checkout.json()["monto"])).encode()
     hook = await client.post(WEBHOOK, content=payload, headers={"Content-Type": "application/json", **_stripe_signature(payload)})
     assert hook.status_code == 200, hook.text
 

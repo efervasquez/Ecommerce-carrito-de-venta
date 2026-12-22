@@ -66,6 +66,8 @@ async def webhook_pagos(
         evento = gateway.parse_webhook_event(body)
     except (ValueError, UnicodeDecodeError) as exc:
         raise HTTPException(status_code=400, detail="Evento de webhook inválido.") from exc
+    if not await service.validar_evento_webhook(session, evento):
+        return WebhookResponse(recibido=True, procesado=False)
     procesado = await service.procesar_webhook(session, evento)
     return WebhookResponse(recibido=True, procesado=procesado)
 
