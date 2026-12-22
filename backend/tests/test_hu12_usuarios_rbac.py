@@ -2114,6 +2114,9 @@ class TestSeedBootstrapNoDestructivo:
                 # S-12: en producción las credenciales internas no pueden usar defaults.
                 "RABBITMQ_URL": "amqp://prod:prod@rabbitmq:5672/",
                 "MEILISEARCH_API_KEY": "prod-test-key-0123456789",
+                # S-04 (R3D): el arranque productivo exige claves Stripe válidas.
+                "STRIPE_SECRET_KEY": "r3d-valid-stripe-secret-key-0123456789",
+                "STRIPE_WEBHOOK_SECRET": "r3d-valid-webhook-secret-0123456789",
                 "SEED_RBAC_USERS": "true",
                 "SEED_ADMIN_EMAIL": prod_seed_email,
                 "SEED_ADMIN_PASSWORD": "ProdSeed2026!",

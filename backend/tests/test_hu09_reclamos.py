@@ -295,7 +295,13 @@ def stripe_signature(payload: bytes, secret: str = WEBHOOK_SECRET) -> dict[str, 
     return {"Stripe-Signature": f"t={timestamp},v1={digest}"}
 
 
-def intent_event(event_type: str, payment_intent_id: str) -> dict:
+def centavos(monto: float) -> int:
+    """amount de Stripe en centavos == round(monto × 100) (S-04 R3D fail-closed)."""
+    return int(round(float(monto) * 100))
+
+
+def intent_event(event_type: str, payment_intent_id: str, monto: float) -> dict:
+    # S-04 (R3D): amount/currency deben coincidir con el pago para confirmarlo.
     return {
         "id": f"evt_{uuid.uuid4().hex}",
         "object": "event",
@@ -304,7 +310,7 @@ def intent_event(event_type: str, payment_intent_id: str) -> dict:
             "object": {
                 "id": payment_intent_id,
                 "object": "payment_intent",
-                "amount": 2400,
+                "amount": centavos(monto),
                 "currency": "pen",
                 "metadata": {},
                 "status": "succeeded",
@@ -358,7 +364,7 @@ async def create_order(client, headers: dict | None = None) -> dict:
     payment_intent_id = checkout.json()["payment_intent_id"]
 
     hook = await post_webhook(
-        client, intent_event("payment_intent.succeeded", payment_intent_id)
+        client, intent_event("payment_intent.succeeded", payment_intent_id, checkout.json()["monto"])
     )
     assert hook.status_code == 200, hook.text
 
