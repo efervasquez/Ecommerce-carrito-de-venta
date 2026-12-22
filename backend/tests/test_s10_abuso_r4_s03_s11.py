@@ -566,9 +566,10 @@ async def test_s11_3_superar_treinta_unidades_totales_retorna_409(
 ):
     # 10 SKUs x 3 u/SKU = 30 unidades (el maximo legal con los otros dos topes).
     # La unidad 31 solo puede venir de un 11.o SKU (S11-2) o de una 4.a unidad
-    # (S11-1); el contrato fija este caso con el mensaje de 30 unidades, lo que
-    # exige que el chequeo de unidades totales tenga precedencia sobre el de
-    # SKUs distintos (pendiente de confirmacion del LEAD).
+    # (S11-1). Precedencia CONFIRMADA por el LEAD (22/12/2026):
+    #   1) 3 u/SKU  ->  2) 30 unidades totales  ->  3) 10 SKUs distintos.
+    # Por eso, con el carrito en 30 u, agregar el 11.o SKU devuelve el mensaje de
+    # 30 unidades (el techo mas estricto de stock retenido), no el de SKUs.
     client, headers, _ = await usuario_autenticado()
 
     for producto_id in FAKE_PRODUCT_IDS[:10]:
