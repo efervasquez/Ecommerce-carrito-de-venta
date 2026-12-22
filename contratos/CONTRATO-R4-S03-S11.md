@@ -90,9 +90,9 @@ Cota por defecto: **5 intentos fallidos / 15 minutos por cuenta** (Decisión 2).
 
 | # | Decisión | Estado |
 |---|---|---|
-| 1 | **Techo global guest = 200 reservas concurrentes totales** (status `409`) | Propuesta (22/12/2026) |
-| 2 | **Login por cuenta = 5 intentos fallidos / 15 minutos** (status `429`) | Propuesta (22/12/2026) |
-| 3 | **Mensajes/status nuevos** (techo global `409`, login `429`, 30 unidades `409`) | Propuesta (22/12/2026) |
+| 1 | **Techo global guest = 200 reservas concurrentes totales** (status `409`) | Aprobada (22/12/2026, orquestador) |
+| 2 | **Login por cuenta = 5 intentos fallidos / 15 minutos** (status `429`) | Aprobada (22/12/2026, orquestador) |
+| 3 | **Mensajes/status nuevos** (techo global `409`, login `429`, 30 unidades `409`) | Aprobada (22/12/2026, orquestador) |
 
 ## Fuera del contrato (decide el DEV)
 
