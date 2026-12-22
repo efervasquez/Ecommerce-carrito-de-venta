@@ -51,13 +51,13 @@ class Principal:
 def _extract_token(
     request: Request, credentials: Optional[HTTPAuthorizationCredentials]
 ) -> Optional[str]:
-    """Devuelve el token de la cookie `access_token` o, en su defecto, del Bearer (S-13)."""
-    cookie_token = request.cookies.get(ACCESS_TOKEN_COOKIE)
-    if cookie_token:
-        return cookie_token
+    """S-13 (Bearer-first): prioriza el header Authorization; la cookie es el respaldo.
+
+    Devuelve el token Bearer si existe y, en su defecto, el de la cookie `access_token`.
+    """
     if credentials is not None and credentials.credentials:
         return credentials.credentials
-    return None
+    return request.cookies.get(ACCESS_TOKEN_COOKIE) or None
 
 
 async def resolve_principal(
@@ -78,10 +78,15 @@ async def resolve_principal(
     if not token:
         raise HTTPException(status_code=401, detail=UNAUTHENTICATED)
 
-    # S-13: CSRF por doble envio SOLO cuando la auth viene de cookie y el metodo
-    # es de cambio (POST/PATCH/DELETE). Bearer, GET/HEAD/OPTIONS y los endpoints
-    # publicos que no resuelven principal quedan exentos.
-    if request.cookies.get(ACCESS_TOKEN_COOKIE) and request.method in CSRF_METHODS:
+    # S-13 (Bearer-first): CSRF por doble envio SOLO en la rama cookie (sin Bearer).
+    # Si hay Bearer no se exige CSRF; si no hay Bearer y si hay cookie access_token,
+    # se exige en POST/PATCH/DELETE. GET/HEAD/OPTIONS y endpoints publicos exentos.
+    bearer = credentials is not None and bool(credentials.credentials)
+    if (
+        not bearer
+        and request.cookies.get(ACCESS_TOKEN_COOKIE)
+        and request.method in CSRF_METHODS
+    ):
         enforce_csrf(request)
 
     # Importaciones diferidas para evitar ciclo core.rbac <-> modules.auth.__init__

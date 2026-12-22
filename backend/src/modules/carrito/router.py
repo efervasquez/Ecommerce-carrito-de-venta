@@ -5,6 +5,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import get_settings
+from src.core.csrf import ACCESS_TOKEN_COOKIE
 from src.core.database import get_db_session
 from src.core.rbac import resolve_principal
 from src.modules.carrito.guest_session import (
@@ -37,7 +38,9 @@ async def get_cart_actor(
     session: AsyncSession = Depends(get_db_session),
 ) -> CartActor:
     user_id: Optional[int] = None
-    if credentials is not None:
+    # S-13 (Bearer-first): resolver principal con Bearer O cookie access_token; el
+    # guest queda solo cuando no hay ni Bearer ni cookie access_token.
+    if credentials is not None or request.cookies.get(ACCESS_TOKEN_COOKIE):
         principal = await resolve_principal(
             request,
             credentials,
