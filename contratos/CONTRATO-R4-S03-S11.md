@@ -68,6 +68,8 @@ Cota por defecto: **5 intentos fallidos / 15 minutos por cuenta** (Decisión 2).
 | S11-4 — una reserva activa por cuenta | mismo usuario autenticado | un único carrito/reserva (clave `user:{id}`); sin reservas múltiples | PA-13 |
 | S11-5 — sin exigir inicio de pago | autenticado agrega al carrito | reserva nace al agregar (sin checkout previo), TTL 24 h (conservado) | RF-03.5 |
 
+**Precedencia de los topes (decisión del LEAD, 22/12/2026):** al agregar al carrito autenticado, los chequeos se evalúan en este orden — ① 3 u/SKU (`_validate_quantity`), ② **30 unidades totales**, ③ 10 SKUs distintos. Así, un carrito en 30 u (10×3) que intenta agregar un 11.º SKU (1 u) devuelve `409` «Límite máximo de 30 unidades por carrito.» (no el de 10 productos), porque el tope de unidades totales es el techo más estricto de stock retenido.
+
 ## Nombres que no se negocian
 
 | Tipo | Valor exacto |
