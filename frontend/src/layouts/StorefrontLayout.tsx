@@ -16,6 +16,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { CartDrawer } from '../components/CartDrawer';
 import { BrandLogo } from '../components/ui';
 import { isReclamosEnabled } from '../config/features';
+import { logout } from '../services/auth';
 import { getCart } from '../services/cart';
 import { useAuthStore } from '../store/useAuthStore';
 import { ShellProvider } from './ShellContext';
@@ -87,6 +88,7 @@ export const StorefrontLayout: React.FC<StorefrontLayoutProps> = ({
   }, [location.pathname]);
 
   const handleLogout = () => {
+    void logout().catch(() => {});
     clearSession();
     setDrawerOpen(false);
   };

@@ -26,12 +26,12 @@ import styles from './Carrito.module.css';
 export const Carrito: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const accessToken = useAuthStore((state) => state.accessToken);
+  const usuario = useAuthStore((state) => state.usuario);
   const cartQuery = useQuery({ queryKey: ['carrito'], queryFn: getCart });
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const isAuthenticated = Boolean(accessToken || localStorage.getItem('access_token'));
+  const isAuthenticated = Boolean(usuario);
 
   const updateMutation = useMutation({
     mutationFn: ({ productId, quantity }: { productId: number; quantity: number }) =>

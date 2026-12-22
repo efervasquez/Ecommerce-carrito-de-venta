@@ -9,6 +9,8 @@ export interface StripeLike {
 
 export type SandboxResultado = 'succeeded' | 'insufficient_funds' | 'card_declined';
 
+import { csrfHeaders } from '../services/http';
+
 export interface SandboxCardValues {
   number: string;
   expiry: string;
@@ -101,11 +103,9 @@ function createSandboxStripeClient(): StripeLike {
     }
 
     const resultado = mapDigitsToSandboxResultado(digits);
-    const token =
-      typeof localStorage !== 'undefined' ? localStorage.getItem('access_token') : null;
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...csrfHeaders('POST'),
     };
 
     const response = await fetch(

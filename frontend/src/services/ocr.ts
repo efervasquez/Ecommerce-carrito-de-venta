@@ -46,15 +46,17 @@ export class OcrApiError extends Error {
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
-function authHeaders(): HeadersInit {
-  const token = localStorage.getItem('access_token');
-  return token ? { Authorization: `Bearer ${token}` } : {};
+import { csrfHeaders } from './http';
+
+function authHeaders(method?: string): HeadersInit {
+  return csrfHeaders(method);
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: { ...authHeaders(), ...(init?.headers ?? {}) },
+    credentials: 'include',
+    headers: { ...authHeaders(init?.method), ...(init?.headers ?? {}) },
   });
   const body = (await response.json()) as T & { detail?: string };
   if (!response.ok) {

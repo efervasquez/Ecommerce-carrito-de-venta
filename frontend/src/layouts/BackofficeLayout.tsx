@@ -15,6 +15,7 @@ import {
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { AlertBanner, BrandLogo } from '../components/ui';
 import { isReclamosEnabled } from '../config/features';
+import { logout } from '../services/auth';
 import { useAuthStore } from '../store/useAuthStore';
 import { useAuthHydrating } from './AuthHydrationContext';
 import { ShellProvider } from './ShellContext';
@@ -247,6 +248,7 @@ export const BackofficeLayout: React.FC<BackofficeLayoutProps> = ({ children }) 
   const moduleTitle = getModuleTitle(pathname);
 
   const handleLogout = () => {
+    void logout().catch(() => {});
     clearSession();
     setDrawerOpen(false);
   };

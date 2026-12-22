@@ -26,6 +26,7 @@ import { Badge, Button, Card, PRODUCT_PLACEHOLDER_URL } from '../components/ui';
 import { PageMain } from '../layouts/ShellContext';
 import { addCartItem } from '../services/cart';
 import { buscarCatalogo, ProductoCatalogo } from '../services/catalog';
+import { logout } from '../services/auth';
 import { useAuthStore } from '../store/useAuthStore';
 import { useToastStore } from '../store/useToastStore';
 import styles from './Home.module.css';
@@ -242,6 +243,11 @@ export const Home: React.FC = () => {
   const clearSession = useAuthStore((state) => state.clearSession);
   const [searchTerm, setSearchTerm] = useState('');
 
+  const handleLogout = () => {
+    void logout().catch(() => {});
+    clearSession();
+  };
+
   const handleSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = searchTerm.trim();
@@ -306,7 +312,7 @@ export const Home: React.FC = () => {
           {usuario ? (
             <div className={styles.sessionBox}>
               <p className={styles.sessionText}>Sesión iniciada como {usuario.email}</p>
-              <Button variant="danger-subtle" onClick={clearSession}>
+              <Button variant="danger-subtle" onClick={handleLogout}>
                 <LogOut size={16} strokeWidth={1.75} aria-hidden={true} />
                 Cerrar sesión
               </Button>

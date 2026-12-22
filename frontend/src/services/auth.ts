@@ -27,13 +27,18 @@ export class ApiError extends Error {
   }
 }
 
+import { csrfHeaders } from './http';
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = init?.method ?? 'GET';
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
+      ...csrfHeaders(method),
       ...(init?.headers ?? {}),
     },
   });
@@ -100,15 +105,15 @@ export function restablecerContrasena(
   });
 }
 
+export function logout(): Promise<MensajeResponse> {
+  return request<MensajeResponse>('/auth/logout', { method: 'POST' });
+}
+
 export function cambiarContrasenaObligatoria(
-  token: string,
   nuevaPassword: string,
 ): Promise<LoginResponse> {
   return request<LoginResponse>('/auth/cambiar-contrasena', {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
     body: JSON.stringify({ nueva_password: nuevaPassword }),
   });
 }
@@ -117,11 +122,6 @@ export interface PerfilResponse extends UsuarioPublico {
   estado?: string;
 }
 
-export function obtenerPerfil(token: string): Promise<PerfilResponse> {
-  return request<PerfilResponse>('/auth/me', {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
+export function obtenerPerfil(): Promise<PerfilResponse> {
+  return request<PerfilResponse>('/auth/me', { method: 'GET' });
 }

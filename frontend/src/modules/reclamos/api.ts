@@ -86,11 +86,12 @@ export interface NuevoReclamoInput {
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
-function authHeaders(json = true): HeadersInit {
-  const token = localStorage.getItem('access_token');
+import { csrfHeaders } from '../../services/http';
+
+function authHeaders(json = true, method?: string): HeadersInit {
   return {
     ...(json ? { 'Content-Type': 'application/json' } : {}),
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...csrfHeaders(method),
   };
 }
 
@@ -117,7 +118,8 @@ async function parse<T>(response: Response): Promise<T> {
 function jsonRequest<T>(path: string, init?: RequestInit): Promise<T> {
   return fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: { ...authHeaders(), ...(init?.headers ?? {}) },
+    credentials: 'include',
+    headers: { ...authHeaders(true, init?.method), ...(init?.headers ?? {}) },
   }).then((response) => parse<T>(response));
 }
 
@@ -133,7 +135,8 @@ export function crearReclamo(payload: NuevoReclamoInput): Promise<ReclamoRegistr
   form.append('foto_comprobante', payload.foto_comprobante);
   return fetch(`${API_BASE_URL}/reclamos`, {
     method: 'POST',
-    headers: authHeaders(false),
+    credentials: 'include',
+    headers: authHeaders(false, 'POST'),
     body: form,
   }).then((response) => parse<ReclamoRegistro>(response));
 }
