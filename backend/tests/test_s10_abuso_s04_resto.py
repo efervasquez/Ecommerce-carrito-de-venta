@@ -62,6 +62,9 @@ VALID_STRIPE_WEBHOOK_SECRET = "r3d-valid-webhook-secret-0123456789"
 
 _SENT = object()
 
+# Credenciales de la DB de pruebas, capturadas antes de que cada test mute el entorno.
+_DB_CONFIG: dict = {}
+
 
 # ---------------------------------------------------------------------------
 # Helpers de infraestructura (patrón KAN-33 / S-10, DB de pruebas)
@@ -69,14 +72,17 @@ _SENT = object()
 
 
 def _db_connect():
-    return pymysql.connect(
-        host=os.environ.get("MYSQL_HOST", "127.0.0.1"),
-        port=int(os.environ.get("MYSQL_PORT", "3306")),
-        user=os.environ.get("MYSQL_USER", "test_user"),
-        password=os.environ.get("MYSQL_PASSWORD", "test_password"),
-        database=os.environ.get("MYSQL_DB", "test_botica"),
-        autocommit=True,
-    )
+    # Las pruebas de arranque (D6-D9) mutan MYSQL_PASSWORD vía monkeypatch para
+    # satisfacer S-12; la limpieza debe usar SIEMPRE las credenciales de la DB de
+    # pruebas capturadas al inicio del test (no el entorno mutado).
+    cfg = _DB_CONFIG or {
+        "host": os.environ.get("MYSQL_HOST", "127.0.0.1"),
+        "port": int(os.environ.get("MYSQL_PORT", "3306")),
+        "user": os.environ.get("MYSQL_USER", "test_user"),
+        "password": os.environ.get("MYSQL_PASSWORD", "test_password"),
+        "database": os.environ.get("MYSQL_DB", "test_botica"),
+    }
+    return pymysql.connect(autocommit=True, **cfg)
 
 
 def _hash_password(plain: str) -> str:
@@ -322,6 +328,18 @@ async def _estado_pago(client: httpx.AsyncClient, pi: str, headers: dict) -> dic
 
 @pytest.fixture(autouse=True)
 def isolated_s10d_env(default_env, monkeypatch):
+    # Captura las credenciales reales de la DB de pruebas ANTES de que el test
+    # mute MYSQL_PASSWORD (D6-D9 lo fijan a un valor de producción para S-12).
+    _DB_CONFIG.clear()
+    _DB_CONFIG.update(
+        {
+            "host": default_env.get("MYSQL_HOST", "127.0.0.1"),
+            "port": int(default_env.get("MYSQL_PORT", "3306")),
+            "user": default_env.get("MYSQL_USER", "test_user"),
+            "password": default_env.get("MYSQL_PASSWORD", "test_password"),
+            "database": default_env.get("MYSQL_DB", "test_botica"),
+        }
+    )
     monkeypatch.setenv("APP_ENV", "development")
     monkeypatch.setenv("JWT_SECRET", STRONG_SECRET)
     monkeypatch.setenv("GUEST_CART_SECRET", STRONG_SECRET)
