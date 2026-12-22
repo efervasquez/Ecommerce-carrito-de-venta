@@ -460,6 +460,27 @@ async def test_d5_sandbox_confirmar_sigue_funcionando(monkeypatch):
         assert body["pedido"] is not None, body
 
 
+def _sin_acentos(texto: str) -> str:
+    """Normaliza acentos para comparar el mensaje aprobado sin depender de tildes."""
+    import unicodedata
+
+    return "".join(
+        c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn"
+    )
+
+
+def _mensaje_arranque_esperado(var: str) -> str:
+    """Mensaje aprobado (contrato R3D, Decisión 2) para la variable dada."""
+    return (
+        f"{var} no esta definido o usa el placeholder REEMPLAZAR: "
+        "es obligatorio en produccion (S-04)."
+    )
+
+
+def _assert_mensaje_arranque(exc: BaseException, var: str) -> None:
+    assert _mensaje_arranque_esperado(var) in _sin_acentos(str(exc))
+
+
 # ---------------------------------------------------------------------------
 # D6 — STRIPE_SECRET_KEY ausente/vacía/placeholder en producción -> falla
 # ---------------------------------------------------------------------------
@@ -481,7 +502,7 @@ def test_d6_stripe_secret_key_invalida_en_produccion_falla(
             stripe_secret_key=value,
             stripe_webhook_secret=VALID_STRIPE_WEBHOOK_SECRET,
         )
-    assert "STRIPE_SECRET_KEY" in str(excinfo.value)
+    _assert_mensaje_arranque(excinfo.value, "STRIPE_SECRET_KEY")
 
 
 # ---------------------------------------------------------------------------
@@ -505,7 +526,7 @@ def test_d7_stripe_webhook_secret_invalida_en_produccion_falla(
             stripe_secret_key=VALID_STRIPE_SECRET_KEY,
             stripe_webhook_secret=value,
         )
-    assert "STRIPE_WEBHOOK_SECRET" in str(excinfo.value)
+    _assert_mensaje_arranque(excinfo.value, "STRIPE_WEBHOOK_SECRET")
 
 
 # ---------------------------------------------------------------------------
