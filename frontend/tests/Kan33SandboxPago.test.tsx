@@ -260,10 +260,9 @@ describe('KAN-33 — Modo Sandbox Demo local PCI-safe (CONTRATO-KAN-33.md v1.0)'
   });
 
   // =========================================================================
-  // 5. MAPEO PCI-SAFE EN confirmCardPayment (AUTH BEARER, SOLO {resultado}, CERO PAN EN BODY/CONSOLE)
+  // 5. MAPEO PCI-SAFE EN confirmCardPayment (COOKIE HTTPONLY, SOLO {resultado}, CERO PAN EN BODY/CONSOLE)
   // =========================================================================
-  it('5. confirmCardPayment envía Authorization Bearer y SOLO {resultado} sin filtrar PAN/vencimiento/CVC en body ni console', async () => {
-    localStorage.setItem('access_token', 'jwt-kan33-pci-safe');
+  it('5. confirmCardPayment usa la cookie HttpOnly (credentials:include, sin Bearer) y SOLO {resultado} sin filtrar PAN/vencimiento/CVC en body ni console', async () => {
 
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
@@ -351,7 +350,8 @@ describe('KAN-33 — Modo Sandbox Demo local PCI-safe (CONTRATO-KAN-33.md v1.0)'
       expect(calledInit?.credentials).toBe('include');
 
       const headersObj = new Headers(calledInit?.headers);
-      expect(headersObj.get('Authorization')).toBe('Bearer jwt-kan33-pci-safe');
+      // S-13: sin header Authorization; la sesión viaja en la cookie HttpOnly.
+      expect(headersObj.get('Authorization')).toBeNull();
 
       const rawBody = String(calledInit?.body ?? '');
       const parsedBody = JSON.parse(rawBody);

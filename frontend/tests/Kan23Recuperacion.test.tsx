@@ -182,14 +182,23 @@ describe('KAN-23 [UX-T05] Fase 2A — Recuperación de Contraseña HU-02 (CONTRA
   // 2. RESTABLECER (/restablecer) EN AUTH AISLADO
   // =========================================================================
   describe('2. Restablecimiento aislado (/restablecer) — Restablecer.tsx y App', () => {
-    it('montar /restablecer vía App NO llama a ningún GET de pre-validación y mantiene aislamiento estricto HU-02 CA-3', () => {
-      const fetchMock = vi.fn();
+    it('montar /restablecer vía App NO pre-valida el token por GET (solo hidrata sesión S-13) y mantiene aislamiento estricto HU-02 CA-3', async () => {
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        json: async () => ({ detail: 'No autenticado' }),
+      });
       vi.stubGlobal('fetch', fetchMock);
 
       const { container } = renderAppAt('/restablecer?token=TOK-AISLADO');
 
-      // Sin llamadas GET de pre-validación al montar
-      expect(fetchMock).not.toHaveBeenCalled();
+      // S-13: la App hidrata sesión al montar vía GET /api/v1/auth/me (cookie HttpOnly).
+      // Esa es la ÚNICA llamada permitida: NO hay pre-validación del token de HU-02.
+      await waitFor(() => {
+        expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(1);
+      });
+      const urls = fetchMock.mock.calls.map(([u]) => String(u));
+      expect(urls.every((u) => u.includes('/api/v1/auth/me'))).toBe(true);
 
       expect(
         screen.getByRole('heading', { level: 1, name: 'Restablecer contraseña' }),

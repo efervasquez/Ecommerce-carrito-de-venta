@@ -893,7 +893,7 @@ describe('HU-12 Frontend — Usuarios RBAC, Cambio Obligatorio, PA-08, PA-10, PA
           return null;
         }),
       );
-      localStorage.setItem('access_token', 'jwt-f5');
+      // S-13: la sesión vive en la cookie HttpOnly; no se persiste en localStorage.
       useAuthStore.setState({ accessToken: 'jwt-f5', usuario: null });
 
       const v1 = renderAppAt('/backoffice/despacho');
@@ -913,7 +913,7 @@ describe('HU-12 Frontend — Usuarios RBAC, Cambio Obligatorio, PA-08, PA-10, PA
           return null;
         }),
       );
-      localStorage.setItem('access_token', 'jwt-revocado-s05');
+      // S-13: sin token en localStorage; la revocación se detecta por el 401 de /auth/me.
       useAuthStore.setState({ accessToken: 'jwt-revocado-s05', usuario: null });
 
       const v2 = renderAppAt('/catalogo');

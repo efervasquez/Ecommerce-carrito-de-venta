@@ -1212,7 +1212,7 @@ describe('KAN-19 Fase 0 — Fundación Design System y App Shells (CONTRATO-KAN-
   // 7. HIDRATACIÓN DE SESIÓN VÍA GET /api/v1/auth/me
   // =========================================================================
   describe('7. Hidratación de sesión vía GET /api/v1/auth/me', () => {
-    it('sin token en localStorage NO llama a GET /api/v1/auth/me y mantiene usuario en null', async () => {
+    it('sin sesión previa hidrata vía GET /api/v1/auth/me con credentials:include y SIN Authorization; ante 401 mantiene usuario en null', async () => {
       const fetchMock = buildDefaultFetchMock();
       vi.stubGlobal('fetch', fetchMock);
 
@@ -1222,12 +1222,26 @@ describe('KAN-19 Fase 0 — Fundación Design System y App Shells (CONTRATO-KAN-
         expect(screen.getByRole('link', { name: /botica la luz/i })).not.toBeNull();
       });
 
-      const authMeCalls = fetchMock.mock.calls.filter(([u]) => String(u).includes('/api/v1/auth/me'));
-      expect(authMeCalls).toHaveLength(0);
-      expect(useAuthStore.getState().usuario).toBeNull();
+      // S-13: la hidratación SIEMPRE consulta /auth/me (la sesión vive en la cookie
+      // HttpOnly, no en localStorage), con credentials:'include' y sin Bearer.
+      await waitFor(() => {
+        expect(
+          fetchMock.mock.calls.some(([u]) => String(u).includes('/api/v1/auth/me')),
+        ).toBe(true);
+      });
+      const [, init] = fetchMock.mock.calls.find(([u]) =>
+        String(u).includes('/api/v1/auth/me'),
+      ) as [string, RequestInit];
+      expect(init?.credentials).toBe('include');
+      expect(new Headers(init?.headers).get('Authorization')).toBeNull();
+
+      // El mock responde 401 -> clearSession(): usuario queda null.
+      await waitFor(() => {
+        expect(useAuthStore.getState().usuario).toBeNull();
+      });
     });
 
-    it('con token válido envía Bearer token, hidrata useAuthStore y evita 403 prematuro mientras hidrata', async () => {
+    it('hidrata la sesión con credentials:include (sin Bearer) y evita 403 prematuro mientras hidrata', async () => {
       let resolveAuthMe!: (value: any) => void;
       const authMePromise = new Promise((resolve) => {
         resolveAuthMe = resolve;
@@ -1238,9 +1252,8 @@ describe('KAN-19 Fase 0 — Fundación Design System y App Shells (CONTRATO-KAN-
       });
       vi.stubGlobal('fetch', fetchMock);
 
-      // Simular recarga de navegador con token en localStorage y usuario aún null
-      localStorage.setItem('access_token', 'jwt-valido-admin');
-      useAuthStore.setState({ accessToken: 'jwt-valido-admin', usuario: null });
+      // Simular recarga de navegador: usuario aún null -> hidrata contra la cookie HttpOnly
+      useAuthStore.setState({ accessToken: null, usuario: null });
 
       renderAppAt('/backoffice/reportes');
 
@@ -1256,8 +1269,9 @@ describe('KAN-19 Fase 0 — Fundación Design System y App Shells (CONTRATO-KAN-
       const [, init] = fetchMock.mock.calls.find(([u]) =>
         String(u).includes('/api/v1/auth/me'),
       ) as [string, RequestInit];
-      const headers = new Headers(init?.headers);
-      expect(headers.get('Authorization')).toBe('Bearer jwt-valido-admin');
+      // S-13: cookie HttpOnly -> credentials:'include', sin header Authorization.
+      expect(init?.credentials).toBe('include');
+      expect(new Headers(init?.headers).get('Authorization')).toBeNull();
 
       resolveAuthMe({
         ok: true,
@@ -1286,7 +1300,7 @@ describe('KAN-19 Fase 0 — Fundación Design System y App Shells (CONTRATO-KAN-
       expect(screen.queryByText(/403 Acceso restringido/i)).toBeNull();
     });
 
-    it('con token expirado/inválido (401) ejecuta clearSession() y elimina access_token de localStorage', async () => {
+    it('ante 401 en GET /api/v1/auth/me ejecuta clearSession() y NO escribe access_token en localStorage', async () => {
       const fetchMock = buildDefaultFetchMock({
         authMeHandler: async () => ({
           ok: false,
@@ -1296,16 +1310,17 @@ describe('KAN-19 Fase 0 — Fundación Design System y App Shells (CONTRATO-KAN-
       });
       vi.stubGlobal('fetch', fetchMock);
 
-      localStorage.setItem('access_token', 'jwt-expirado');
+      // Estado en memoria con token previo; el 401 debe limpiarlo.
       useAuthStore.setState({ accessToken: 'jwt-expirado', usuario: null });
 
       renderAppAt('/catalogo');
 
       await waitFor(() => {
-        expect(localStorage.getItem('access_token')).toBeNull();
         expect(useAuthStore.getState().accessToken).toBeNull();
         expect(useAuthStore.getState().usuario).toBeNull();
       });
+      // S-13: la sesión no vive en localStorage; clearSession no lo toca ni lo escribe.
+      expect(localStorage.getItem('access_token')).toBeNull();
     });
 
     it('ante error de red en GET /api/v1/auth/me finaliza hidratación sin romper el árbol (usuario: null)', async () => {

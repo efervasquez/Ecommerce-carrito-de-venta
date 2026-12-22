@@ -233,7 +233,7 @@ describe('KAN-19 Caracterización — Comportamiento que no cambia (CONTRATO-KAN
       expect(typeof state.clearSession).toBe('function');
     });
 
-    it('setSession persiste access_token en localStorage y actualiza accessToken y usuario', () => {
+    it('setSession actualiza accessToken y usuario SIN persistir en localStorage (S-13: sesión en cookie HttpOnly)', () => {
       const usuario: UsuarioPublico = {
         id: 42,
         email: 'cliente.caracterizacion@boticalaluz.pe',
@@ -244,10 +244,11 @@ describe('KAN-19 Caracterización — Comportamiento que no cambia (CONTRATO-KAN
 
       expect(useAuthStore.getState().accessToken).toBe('jwt-caracterizacion-kan19');
       expect(useAuthStore.getState().usuario).toEqual(usuario);
-      expect(localStorage.getItem('access_token')).toBe('jwt-caracterizacion-kan19');
+      // S-13: el token ya NO se persiste en localStorage (la sesión vive en la cookie HttpOnly).
+      expect(localStorage.getItem('access_token')).toBeNull();
     });
 
-    it('clearSession elimina access_token de localStorage y limpia accessToken y usuario', () => {
+    it('clearSession limpia accessToken y usuario sin escribir en localStorage (S-13)', () => {
       useAuthStore.getState().setSession('jwt-temporal', {
         id: 10,
         email: 'admin@boticalaluz.pe',
