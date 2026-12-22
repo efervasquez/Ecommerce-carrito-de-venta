@@ -44,7 +44,7 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 
 ## Findings
 
-**Estado respecto al pase 1 (11/12/2026):** verificados como **remediados**: S-01 (PR #38, 19/12), S-02 (PR #40, 20/12), S-04 (parcial, PR #38, 19/12), S-05, S-07 (PR #44, 20/12), S-08, S-09 (PR #44, 20/12), S-12 (PR #42, 20/12), S-13 (PR #46, 22/12), S-14 (PR #42, 20/12), S-15, S-16 (PR #42, 20/12), S-17, N-01 (PR #42, 20/12) · **parcial**: S-10 · **siguen abiertos**: S-06 · **decididos (fix pendiente)**: S-03, S-11 · **nuevos en este pase**: —.
+**Estado respecto al pase 1 (11/12/2026):** verificados como **remediados**: S-01 (PR #38, 19/12), S-02 (PR #40, 20/12), S-04 (PR #38 + PR #48, 22/12), S-05, S-07 (PR #44, 20/12), S-08, S-09 (PR #44, 20/12), S-12 (PR #42, 20/12), S-13 (PR #46, 22/12), S-14 (PR #42, 20/12), S-15, S-16 (PR #42, 20/12), S-17, N-01 (PR #42, 20/12) · **parcial**: S-10 · **siguen abiertos**: S-06 · **decididos (fix pendiente)**: S-03, S-11 · **nuevos en este pase**: —.
 
 ### CRITICAL
 
@@ -114,11 +114,11 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 - **Suggested verification:** Tests con/sin proxy de confianza; 429 sostenido aunque el header cambie; verificación en IIS del módulo de restricciones dinámicas.
 - **Required change type:** `DESIGN / ADR CHANGE`
 
-#### S-04 — Bypass de pago en entornos no productivos: webhook con secreto público, `PaymentIntent` falso y nuevo endpoint `sandbox-confirmar` — *(REMEDIADO parcial en PR #38, 19/12/2026)*
+#### S-04 — Bypass de pago en entornos no productivos: webhook con secreto público, `PaymentIntent` falso y nuevo endpoint `sandbox-confirmar` — *(REMEDIADO en PR #38 + PR #48, 22/12/2026)*
 
 - **ID:** S-04
 - **Title:** Confirmación de pedidos sin pago cuando faltan secretos de Stripe (ampliado con sandbox KAN-33)
-- **Severity:** HIGH → **REMEDIADO (parcial)** (PR #38, 19/12/2026)
+- **Severity:** HIGH → **REMEDIADO** (PR #38, 19/12 + PR #48, 22/12/2026)
 - **Confidence:** HIGH
 - **Category:** Lógica de negocio / integración de pagos / configuración insegura por defecto
 - **Affected artifact:** Código (`backend/src/modules/pagos/gateway.py`, `service.py`, `router.py`) y configuración (`backend/.env`, `frontend/vite.config.ts`)
@@ -135,8 +135,8 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 - **Existing mitigation:** Fail-closed en producción (403/False), monto siempre desde BD, HMAC en tiempo constante, tests KAN-33 PCI-safe.
 - **Recommended remediation:** Exigir bandera explícita además del entorno (`SANDBOX_PAGOS=true`) para el endpoint y el fallback `whsec_test`; arranque fallido en producción si faltan claves; comprobar `amount`/`currency` del evento contra `Pago`; decidir el camino a Stripe.js real (hoy los stubs son permanentes).
 - **Suggested verification:** Test: en `APP_ENV=development` sin bandera, `sandbox-confirmar` devuelve 403; webhook `whsec_test` rechazado sin bandera; arranque en producción sin claves falla.
-- **Required change type:** *(cerrado parcial — PR #38, 19/12/2026)*
-- **Fix aplicado (parcial, PR #38, 19/12/2026):** bandera explícita `SANDBOX_PAGOS=true` (default `false`): el fallback `whsec_test` y `POST /pagos/{id}/sandbox-confirmar` quedan fail-closed (403) sin la bandera; producción siempre cerrada (normalizado `APP_ENV`). Verificado por `backend/tests/test_s10_abuso_sandbox_pagos.py` (B0–B6). **Queda pendiente:** arranque fallido en producción si faltan claves Stripe, comprobar `amount`/`currency` del evento contra `Pago`, y decidir el camino a Stripe.js real (stubs permanentes).
+- **Required change type:** *(cerrado — PR #48, 22/12/2026)*
+- **Fix aplicado (PR #38 + PR #48, 22/12/2026):** bandera explícita `SANDBOX_PAGOS=true` (default `false`) para el fallback `whsec_test` y `POST /pagos/{id}/sandbox-confirmar` (PR #38); `amount`/`currency` del webhook validados **fail-closed** contra `Pago` (ausencia/no-coincidencia → no confirma); y claves `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET` obligatorias (no vacías, sin prefijo `REEMPLAZAR`) en `APP_ENV=production` (PR #48). Verificado por `test_s10_abuso_sandbox_pagos.py` y `test_s10_abuso_s04_resto.py` (suite 574 passed / 98.50%). **Pendiente (fuera de código):** decidir el camino a Stripe.js real (stubs permanentes) — decisión de producto/go-live.
 
 ### MEDIUM
 
