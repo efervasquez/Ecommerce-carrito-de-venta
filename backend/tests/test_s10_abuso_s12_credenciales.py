@@ -86,6 +86,11 @@ def _build_app(
         else:
             monkeypatch.setenv(name, value)
 
+    # S-04 (R3D): el arranque productivo exige claves Stripe válidas (no REEMPLAZAR);
+    # esta suite prueba S-12, así que las fija para que el fallo sea atribuible.
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "r3d-valid-stripe-secret-key-0123456789")
+    monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", "r3d-valid-webhook-secret-0123456789")
+
     _clear_settings_cache()
     return _import_main_safely().create_app()
 

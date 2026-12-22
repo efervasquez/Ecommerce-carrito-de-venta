@@ -58,6 +58,11 @@ ORDER_NUMBER_RE = re.compile(r"^BL-\d+$")
 # que está PENDIENTE DE DECISIÓN HUMANA.
 STRONG_SECRET = "s10-test-strong-secret-0123456789abcdef"
 
+# S-04 (R3D): claves Stripe válidas (sin placeholder REEMPLAZAR) para el arranque
+# en producción de las pruebas que lo necesitan.
+VALID_STRIPE_SECRET_KEY = "r3d-valid-stripe-secret-key-0123456789"
+VALID_STRIPE_WEBHOOK_SECRET = "r3d-valid-webhook-secret-0123456789"
+
 _SANDBOX_CONFIRM_URL = "/api/v1/pagos/{pi}/sandbox-confirmar"
 _WEBHOOK_URL = f"{PAGOS_URL}/webhook"
 
@@ -172,7 +177,11 @@ def _build_app(
         # S-12: en producción las credenciales internas no pueden usar defaults.
         monkeypatch.setenv("RABBITMQ_URL", "amqp://prod:prod@rabbitmq:5672/")
         monkeypatch.setenv("MEILISEARCH_API_KEY", "prod-test-key-0123456789")
-    monkeypatch.delenv("STRIPE_WEBHOOK_SECRET", raising=False)  # fuerza el fallback
+        # S-04 (R3D): el arranque productivo exige claves Stripe válidas (no REEMPLAZAR);
+        # se fijan para que B3 siga midiendo el guard de entorno, no el de arranque.
+        monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", VALID_STRIPE_WEBHOOK_SECRET)
+    else:
+        monkeypatch.delenv("STRIPE_WEBHOOK_SECRET", raising=False)  # fuerza el fallback
     if sandbox_pagos is None:
         monkeypatch.delenv("SANDBOX_PAGOS", raising=False)
     else:
@@ -240,9 +249,32 @@ def _sign_whsec_test(payload: bytes, timestamp: int | None = None) -> str:
     return f"t={ts},v1={digest}"
 
 
-def _succeeded_event(pi: str) -> bytes:
-    event = {"type": "payment_intent.succeeded", "data": {"object": {"id": pi}}}
+def _succeeded_event(pi: str, amount: int, currency: str = "pen") -> bytes:
+    """Evento payment_intent.succeeded con amount/currency (S-04 R3D fail-closed).
+
+    El webhook real de Stripe siempre trae amount (centavos) y currency; sin ellos
+    el pago no se confirma (contrato R3D D1/D3), así que el fixture debe incluirlos
+    para que estas pruebas sigan midiendo lo que dicen medir (bandera SANDBOX_PAGOS).
+    """
+    event = {
+        "type": "payment_intent.succeeded",
+        "data": {
+            "object": {
+                "id": pi,
+                "object": "payment_intent",
+                "amount": amount,
+                "currency": currency,
+                "status": "succeeded",
+                "metadata": {},
+            }
+        },
+    }
     return json.dumps(event).encode("utf-8")
+
+
+def _centavos(monto: float) -> int:
+    """amount de Stripe en centavos == round(monto × 100) (contrato R3D)."""
+    return int(round(float(monto) * 100))
 
 
 @pytest.fixture(autouse=True)
@@ -342,7 +374,12 @@ async def test_b3_sandbox_confirmar_con_bandera_en_produccion_retorna_403(monkey
         pi = checkout["payment_intent_id"]
 
     # Invocar en producción (con bandera) -> sigue 403 (fail-closed por entorno).
-    prod_app = _build_app(monkeypatch, app_env="production", sandbox_pagos=True)
+    prod_app = _build_app(
+        monkeypatch,
+        app_env="production",
+        sandbox_pagos=True,
+        stripe_secret_key=VALID_STRIPE_SECRET_KEY,
+    )
     async with _make_async_client(prod_app) as prod_client:
         resp = await prod_client.post(
             _sandbox_confirm_url(pi),
@@ -368,7 +405,7 @@ async def test_b4_webhook_whsec_test_sin_bandera_no_confirma_el_pago(monkeypatch
         headers, checkout, _ = await _start_authenticated_checkout(client)
         pi = checkout["payment_intent_id"]
 
-        payload = _succeeded_event(pi)
+        payload = _succeeded_event(pi, _centavos(checkout["monto"]))
         resp = await client.post(
             _WEBHOOK_URL,
             content=payload,
@@ -399,7 +436,7 @@ async def test_b5_webhook_whsec_test_con_bandera_confirma_el_pago(monkeypatch):
         headers, checkout, _ = await _start_authenticated_checkout(client)
         pi = checkout["payment_intent_id"]
 
-        payload = _succeeded_event(pi)
+        payload = _succeeded_event(pi, _centavos(checkout["monto"]))
         resp = await client.post(
             _WEBHOOK_URL,
             content=payload,

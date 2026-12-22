@@ -69,6 +69,10 @@ def _build_app(monkeypatch, *, app_env: str, guest_cart_secret: str | None):
         # S-12: en producción las credenciales internas no pueden usar defaults.
         monkeypatch.setenv("RABBITMQ_URL", "amqp://prod:prod@rabbitmq:5672/")
         monkeypatch.setenv("MEILISEARCH_API_KEY", "prod-test-key-0123456789")
+        # S-04 (R3D): el arranque productivo exige claves Stripe válidas (no REEMPLAZAR);
+        # se fijan para que la excepción sea atribuible a GUEST_CART_SECRET.
+        monkeypatch.setenv("STRIPE_SECRET_KEY", "r3d-valid-stripe-secret-key-0123456789")
+        monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", "r3d-valid-webhook-secret-0123456789")
     if guest_cart_secret is None:
         monkeypatch.delenv("GUEST_CART_SECRET", raising=False)
     else:

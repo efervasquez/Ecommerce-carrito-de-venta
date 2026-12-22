@@ -45,6 +45,9 @@ def _build_app(monkeypatch, *, app_env: str):
         monkeypatch.setenv("MYSQL_PASSWORD", PROD_MYSQL_PASSWORD)
         monkeypatch.setenv("RABBITMQ_URL", PROD_RABBITMQ_URL)
         monkeypatch.setenv("MEILISEARCH_API_KEY", PROD_MEILI_KEY)
+        # S-04 (R3D): el arranque productivo exige claves Stripe válidas (no REEMPLAZAR).
+        monkeypatch.setenv("STRIPE_SECRET_KEY", "r3d-valid-stripe-secret-key-0123456789")
+        monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", "r3d-valid-webhook-secret-0123456789")
     _clear_settings_cache()
 
     import src.main as main_mod
