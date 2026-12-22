@@ -11,6 +11,9 @@ JWT_SECRET_HISTORICO = "insecure-dev-secret-cambiar-en-produccion"
 JWT_SECRET_MIN_BYTES = 32
 # S-02 (SECURITY-REPORT.md): secreto dedicado para firmar la cookie guest.
 GUEST_CART_SECRET_MIN_BYTES = 32
+# S-04 (SECURITY-REPORT.md): en produccion las claves de Stripe no pueden faltar
+# ni usar el placeholder (mismo criterio que gateway.PLACEHOLDER_PREFIX).
+STRIPE_PLACEHOLDER_PREFIX = "REEMPLAZAR"
 
 
 class Settings(BaseSettings):
@@ -190,6 +193,34 @@ class Settings(BaseSettings):
                 "Credenciales por defecto en produccion (S-12): "
                 + ", ".join(pendientes)
                 + ". Define valores reales por variable de entorno."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def validar_stripe_produccion(self) -> "Settings":
+        """S-04: en produccion las claves de Stripe son obligatorias y reales.
+
+        Fail-closed solo para APP_ENV=production (en desarrollo se conservan los
+        defaults de sandbox). Se rechazan valores ausentes, vacios o que usen el
+        placeholder REEMPLAZAR (mismo criterio que gateway._using_real_stripe).
+        """
+        if self.app_env.strip().lower() != "production":
+            return self
+        if (
+            not self.stripe_secret_key.strip()
+            or STRIPE_PLACEHOLDER_PREFIX in self.stripe_secret_key
+        ):
+            raise ValueError(
+                "STRIPE_SECRET_KEY no está definido o usa el placeholder "
+                "REEMPLAZAR: es obligatorio en producción (S-04)."
+            )
+        if (
+            not self.stripe_webhook_secret.strip()
+            or STRIPE_PLACEHOLDER_PREFIX in self.stripe_webhook_secret
+        ):
+            raise ValueError(
+                "STRIPE_WEBHOOK_SECRET no está definido o usa el placeholder "
+                "REEMPLAZAR: es obligatorio en producción (S-04)."
             )
         return self
 
