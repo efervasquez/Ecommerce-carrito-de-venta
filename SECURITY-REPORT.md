@@ -44,7 +44,7 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 
 ## Findings
 
-**Estado respecto al pase 1 (11/12/2026):** verificados como **remediados**: S-01 (PR #38, 19/12), S-02 (PR #40, 20/12), S-04 (parcial, PR #38, 19/12), S-05, S-07 (PR #44, 20/12), S-08, S-09 (PR #44, 20/12), S-12 (PR #42, 20/12), S-14 (PR #42, 20/12), S-15, S-16 (PR #42, 20/12), S-17, N-01 (PR #42, 20/12) · **parcial**: S-10 · **siguen abiertos**: S-06, S-13 · **decididos (fix pendiente)**: S-03, S-11 · **nuevos en este pase**: —.
+**Estado respecto al pase 1 (11/12/2026):** verificados como **remediados**: S-01 (PR #38, 19/12), S-02 (PR #40, 20/12), S-04 (parcial, PR #38, 19/12), S-05, S-07 (PR #44, 20/12), S-08, S-09 (PR #44, 20/12), S-12 (PR #42, 20/12), S-13 (PR #46, 22/12), S-14 (PR #42, 20/12), S-15, S-16 (PR #42, 20/12), S-17, N-01 (PR #42, 20/12) · **parcial**: S-10 · **siguen abiertos**: S-06 · **decididos (fix pendiente)**: S-03, S-11 · **nuevos en este pase**: —.
 
 ### CRITICAL
 
@@ -275,11 +275,11 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 - **Required change type:** *(cerrado — PR #42, 20/12/2026)*
 - **Fix aplicado (PR #42, 20/12/2026):** `Settings` valida credenciales en `APP_ENV=production` (fail-closed): `MYSQL_PASSWORD` ausente/vacío/`ecommerce_pass`, `RABBITMQ_URL` ausente/vacío/default o `guest:guest`, `MEILISEARCH_API_KEY` vacía → excepción de arranque. Development conserva defaults. Verificado por `backend/tests/test_s10_abuso_s12_credenciales.py`.
 
-#### S-13 — Token de acceso en `localStorage`
+#### S-13 — Token de acceso en `localStorage` — *(REMEDIADO en PR #46, 22/12/2026)*
 
 - **ID:** S-13
 - **Title:** JWT accesible desde JavaScript en el navegador
-- **Severity:** LOW
+- **Severity:** LOW → **REMEDIADO** (PR #46, 22/12/2026)
 - **Confidence:** HIGH
 - **Category:** Manejo de sesión en cliente
 - **Location:** `frontend/src/store/useAuthStore.ts:20,24,28`
@@ -289,7 +289,8 @@ Controles que ya existen y funcionan; conviene **no tocarlos** al remediar:
 - **Existing mitigation:** CSP estricta (backend y `frontend/web.config`), sin sinks XSS en el frontend, TTL 1 h + revocación S-05.
 - **Recommended remediation:** Cookie `HttpOnly; Secure; SameSite=Strict` con CSRF, o Bearer en memoria + refresh token.
 - **Suggested verification:** Token ilegible desde consola tras la migración; tests de CSRF.
-- **Required change type:** `CODE FIX`
+- **Required change type:** *(cerrado — PR #46, 22/12/2026)*
+- **Fix aplicado (PR #46, 22/12/2026) — ⚠️ CAMBIO QUE ROMPE el auth del frontend:** token JWT fuera de `localStorage`, ahora en cookie `access_token` (HttpOnly, `SameSite=Strict`, `Secure` en prod, `Max-Age=3600`) + CSRF double-submit (cookie `csrf_token` no-HttpOnly + header `X-CSRF-Token`, `403` «CSRF token inválido o ausente.»). Precedencia **Bearer-first** (decisión humana): `Authorization` Bearer → sin CSRF; cookie-only → con CSRF. Nuevo `POST /auth/logout`. Frontend con `credentials:'include'`. Verificado: backend 558 passed/98.77%, frontend 254 passed. **Nota:** el borrado físico de la cookie en el navegador queda `NO VERIFICADO` (se verifica `Max-Age=0`).
 
 #### S-14 — Evidencias de reclamos bajo la raíz del sitio y sin tope por archivo — *(REMEDIADO en PR #42, 20/12/2026)*
 
