@@ -82,7 +82,7 @@ El placeholder es el prefijo `REEMPLAZAR` (mismo criterio que `gateway._using_re
 | # | Decisión | Estado |
 |---|---|---|
 | 1 | **FAIL-CLOSED para amount/currency** (ausencia o no-coincidencia → no confirma, `200 {procesado:false}`) | **Aprobada (22/12/2026, orquestador)** |
-| 2 | Mensajes de arranque: «STRIPE_SECRET_KEY no está definido o usa el placeholder REEMPLAZAR: es obligatorio en producción (S-04).» y análogo para `STRIPE_WEBHOOK_SECRET`. | Propuesta (22/12/2026) |
+| 2 | Mensajes de arranque: «STRIPE_SECRET_KEY no está definido o usa el placeholder REEMPLAZAR: es obligatorio en producción (S-04).» y análogo para `STRIPE_WEBHOOK_SECRET`. | Aprobada (22/12/2026, orquestador) |
 
 ## C1 anticipado (mantenimiento legítimo del TESTER, no aflojamiento)
 
