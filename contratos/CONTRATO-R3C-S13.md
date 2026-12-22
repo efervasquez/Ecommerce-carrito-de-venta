@@ -1,8 +1,8 @@
 # CONTRATO — R3C Token en cookie HttpOnly + CSRF (S-13)
 
 **Tipo:** Feature (fix de seguridad) — **⚠️ CAMBIO QUE ROMPE** el flujo de auth del frontend
-**Versión:** v1
-**Estado:** Aprobado (orquestador como autoridad, 20/12/2026 — con decisiones de diseño marcadas, ver «Decisiones propuestas»)
+**Versión:** v2
+**Estado:** Aprobado (orquestador como autoridad, 20/12/2026; **v2** con decisión humana de precedencia Bearer-first, 21/12/2026)
 **Origen:** `SECURITY-REPORT.md` S-13 (pase 2, LOW) — encargo del orquestador (ronda 3, lote C)
 
 ---
@@ -27,6 +27,8 @@
 ## Comportamiento
 
 ### 1. Sesión por cookie HttpOnly (S-13)
+
+**Precedencia de autenticación — BEARER-FIRST (decisión humana 21/12/2026):** si el request lleva header `Authorization: Bearer`, se autentica **por Bearer** (sin CSRF). Solo si **no** hay Bearer **y** sí hay cookie `access_token`, se autentica **por cookie** (con CSRF en `POST/PATCH/DELETE`). Todo endpoint autenticado resuelve el principal a partir de Bearer **o** cookie (nunca trata cookie-only como guest).
 
 | Caso | Entrada | Salida esperada | Origen |
 |---|---|---|---|
@@ -92,3 +94,4 @@ Ninguna bloqueante (orquestador como autoridad). Las Decisiones 1-3 quedan propu
 | Versión | Fecha | Cambio | Motivo | Aprobado por |
 |---|---|---|---|---|
 | v1 | 20/12/2026 | Versión inicial | Encargo ronda 3 lote C (S-13) | Orquestador (autoridad) |
+| v2 | 21/12/2026 | Precedencia **Bearer-first** (decisión humana vuelta 3) + arreglo de carrito para resolver principal por Bearer **o** cookie | Cerrar el desacuerdo cookie-first vs Bearer-first | Humano (orquestador) |
