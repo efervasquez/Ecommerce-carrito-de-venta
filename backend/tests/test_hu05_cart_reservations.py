@@ -235,6 +235,10 @@ class TestCartReadAndItems:
             if reserve:
                 reserved = await add_item(cart_client, product["id"], reserve, headers)
                 assert reserved.status_code == 200, reserved.text
+                # S-13: limpiar la cookie de sesión para que los pasos siguientes
+                # sean GUEST (el access_token persistido los autenticaría).
+                cart_client.cookies.delete("access_token")
+                cart_client.cookies.delete("csrf_token")
             assert (await add_item(cart_client, product["id"], 1)).status_code == 200
             response = await cart_client.patch(
                 f"{CART_ITEMS}/{product['id']}", json={"cantidad": 2}

@@ -108,9 +108,17 @@ def _session(usuario: Usuario | None) -> MagicMock:
     return session
 
 
+def _request() -> MagicMock:
+    """Request mock sin cookie access_token: la auth se resuelve por Bearer (S-13)."""
+    request = MagicMock()
+    request.cookies = {}
+    request.method = "GET"
+    return request
+
+
 async def _raises_401(token: str, usuario=None, **kwargs) -> HTTPException:
     with pytest.raises(HTTPException) as exc:
-        await resolve_principal(_creds(token), _session(usuario), **kwargs)
+        await resolve_principal(_request(), _creds(token), _session(usuario), **kwargs)
     assert exc.value.status_code in (401, 403)
     return exc.value
 
@@ -132,7 +140,7 @@ async def test_resolve_principal_token_basura_401():
 
 async def test_resolve_principal_sin_credential_401():
     with pytest.raises(HTTPException) as exc:
-        await resolve_principal(None, _session(None))
+        await resolve_principal(_request(), None, _session(None))
 
     assert exc.value.status_code == 401
     assert exc.value.detail == UNAUTHENTICATED
@@ -207,6 +215,7 @@ async def test_resolve_principal_debe_cambiar_password_403():
 
 async def test_resolve_principal_permite_cambio_pendiente_si_se_autoriza():
     principal = await resolve_principal(
+        _request(),
         _creds(_token()),
         _session(_usuario(debe_cambiar_password=True)),
         allow_password_change_pending=True,
@@ -220,7 +229,7 @@ async def test_resolve_principal_permite_cambio_pendiente_si_se_autoriza():
 
 
 async def test_resolve_principal_camino_feliz():
-    principal = await resolve_principal(_creds(_token()), _session(_usuario()))
+    principal = await resolve_principal(_request(), _creds(_token()), _session(_usuario()))
 
     assert principal.usuario_id == 5
     assert principal.email == "admin@ejemplo.com"
@@ -236,7 +245,7 @@ async def test_require_roles_rol_no_permitido_403():
     dependency = require_roles("admin")
 
     with pytest.raises(HTTPException) as exc:
-        await dependency(_creds(_token()), _session(_usuario(rol="motorizado")))
+        await dependency(_request(), _creds(_token()), _session(_usuario(rol="motorizado")))
 
     assert exc.value.status_code == 403
     assert exc.value.detail == FORBIDDEN_DEFAULT
@@ -245,7 +254,7 @@ async def test_require_roles_rol_no_permitido_403():
 async def test_require_roles_rol_permitido_ok():
     dependency = require_roles("admin", "supervisor")
 
-    principal = await dependency(_creds(_token()), _session(_usuario(rol="supervisor")))
+    principal = await dependency(_request(), _creds(_token()), _session(_usuario(rol="supervisor")))
 
     assert principal.rol == "supervisor"
 
@@ -254,7 +263,7 @@ async def test_require_roles_detalle_custom():
     dependency = require_roles("admin", forbidden_detail="Solo admins.")
 
     with pytest.raises(HTTPException) as exc:
-        await dependency(_creds(_token()), _session(_usuario(rol="operador")))
+        await dependency(_request(), _creds(_token()), _session(_usuario(rol="operador")))
 
     assert exc.value.detail == "Solo admins."
 
